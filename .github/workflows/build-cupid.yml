@@ -35,6 +35,8 @@ jobs:
 
       - name: Sync Xiaomi SM8450 kernel source
         run: |
+          mkdir -p "$GITHUB_WORKSPACE/src"
+          cd "$GITHUB_WORKSPACE/src"
           repo init -u https://github.com/xiaomi-sm8450-kernel/manifest.git -b zeus-s-oss
           repo sync -c --no-clone-bundle --no-tags -j2
 
@@ -42,7 +44,7 @@ jobs:
         run: |
           set -euo pipefail
           git clone --depth=1 https://github.com/ravindu644/Droidspaces-OSS.git /tmp/Droidspaces-OSS
-          KERNEL_DIR="$GITHUB_WORKSPACE/kernel_platform/common"
+          KERNEL_DIR="$GITHUB_WORKSPACE/src/kernel_platform/common"
           PATCH_DIR="/tmp/Droidspaces-OSS/Documentation/resources/kernel-patches/GKI/below-kernel-6.12"
 
           test -f "$KERNEL_DIR/include/linux/sched.h"
@@ -57,7 +59,7 @@ jobs:
           python3 - "$KERNEL_DIR/arch/arm64/configs/gki_defconfig" <<'PY'
           import pathlib, re, sys
           path = pathlib.Path(sys.argv[1])
-          text = path.read_text()
+          lines = path.read_text().splitlines()
           required = [
               "CONFIG_SYSVIPC",
               "CONFIG_POSIX_MQUEUE",
@@ -67,24 +69,26 @@ jobs:
               "CONFIG_NETFILTER_XT_MATCH_ADDRTYPE",
           ]
           for key in required:
-              pattern = re.compile(r"^(?:# " + re.escape(key) + r" is not set|" + re.escape(key) + r"=.*)$", re.M)
-              matches = list(pattern.finditer(text))
+              pattern = re.compile(r"^(?:# " + re.escape(key) + r" is not set|" + re.escape(key) + r"=.*)$")
+              matches = [i for i, line in enumerate(lines) if pattern.match(line)]
               if matches:
                   first = matches[0]
-                  text = text[:first.start()] + key + "=y" + text[first.end():]
-                  text = pattern.sub("", text)
+                  lines[first] = key + "=y"
+                  for i in reversed(matches[1:]):
+                      del lines[i]
               else:
-                  text += ("" if text.endswith("\n") else "\n") + key + "=y\n"
-          path.write_text(text)
-          print("Enabled Droidspaces GKI options:")
+                  lines.append(key + "=y")
+          path.write_text("\\n".join(lines) + "\\n")
+          print("Verified Droidspaces GKI config:")
           for key in required:
-              found = re.findall(r"^" + re.escape(key) + r"=.*$", text, re.M)
+              found = [line for line in lines if line.startswith(key + "=") or line == "# " + key + " is not set"]
               if found != [key + "=y"]:
                   raise SystemExit("Invalid final config for " + key + ": " + repr(found))
               print(key + "=y")
           PY
 
       - name: Build Xiaomi 12 cupid kernel
+        working-directory: src
         run: |
           set -o pipefail
           ./build.sh cupid 2>&1 | tee "$GITHUB_WORKSPACE/build-cupid.log"
@@ -94,18 +98,18 @@ jobs:
         run: |
           mkdir -p "$GITHUB_WORKSPACE/artifact-summary"
           {
-            echo "Commit: $(git rev-parse HEAD 2>/dev/null || true)"
             echo "Manifest: xiaomi-sm8450-kernel/manifest @ zeus-s-oss"
             echo "Target: cupid"
             echo "Kernel baseline: Android 12 / Linux 5.10"
             echo
             echo "Candidate output files:"
+            cd "$GITHUB_WORKSPACE/src"
             find device/qcom/cupid-kernel out/msm-kernel-cupid out/target/product/cupid -type f \
               \( -name 'Image' -o -name 'Image.gz' -o -name '*.dtb' -o -name '*.dtbo' \
                  -o -name '*.ko' -o -name 'boot.img' -o -name 'vendor_boot.img' \) \
-              -printf '%p %s bytes\n' 2>/dev/null | head -500 || true
+              -printf '%p %s bytes\\n' 2>/dev/null | head -500 || true
           } > "$GITHUB_WORKSPACE/artifact-summary/BUILD-OUTPUTS.txt"
-          if [ -f build-cupid.log ]; then cp build-cupid.log artifact-summary/; fi
+          if [ -f "$GITHUB_WORKSPACE/build-cupid.log" ]; then cp "$GITHUB_WORKSPACE/build-cupid.log" "$GITHUB_WORKSPACE/artifact-summary/"; fi
 
       - name: Upload kernel build artifacts
         if: always()
@@ -113,11 +117,11 @@ jobs:
         with:
           name: cupid-droidspaces-kernel
           path: |
-            device/qcom/cupid-kernel/
-            out/msm-kernel-cupid/arch/arm64/boot/Image
-            out/msm-kernel-cupid/arch/arm64/boot/Image.gz
-            out/msm-kernel-cupid/arch/arm64/boot/dts/**/*.dtb
-            out/msm-kernel-cupid/arch/arm64/boot/dts/**/*.dtbo
+            src/device/qcom/cupid-kernel/
+            src/out/msm-kernel-cupid/arch/arm64/boot/Image
+            src/out/msm-kernel-cupid/arch/arm64/boot/Image.gz
+            src/out/msm-kernel-cupid/arch/arm64/boot/dts/**/*.dtb
+            src/out/msm-kernel-cupid/arch/arm64/boot/dts/**/*.dtbo
             artifact-summary/
           if-no-files-found: warn
           compression-level: 1
