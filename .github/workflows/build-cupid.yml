@@ -1,0 +1,123 @@
+name: Build cupid Droidspaces kernel
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cupid-droidspaces-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 360
+    steps:
+      - name: Checkout build configuration
+        uses: actions/checkout@v4
+
+      - name: Install host dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            bc bison build-essential ccache curl flex git git-lfs \
+            libelf-dev libncurses-dev libssl-dev lz4 python3 python-is-python3 \
+            rsync unzip zip zstd
+
+      - name: Install repo launcher
+        run: |
+          mkdir -p "${HOME}/bin"
+          curl -fsSL https://storage.googleapis.com/git-repo-downloads/repo -o "${HOME}/bin/repo"
+          chmod a+rx "${HOME}/bin/repo"
+          echo "${HOME}/bin" >> "$GITHUB_PATH"
+
+      - name: Sync Xiaomi SM8450 kernel source
+        run: |
+          repo init -u https://github.com/xiaomi-sm8450-kernel/manifest.git -b zeus-s-oss
+          repo sync -c --no-clone-bundle --no-tags -j2
+
+      - name: Apply Droidspaces 5.10 kABI patches and config
+        run: |
+          set -euo pipefail
+          git clone --depth=1 https://github.com/ravindu644/Droidspaces-OSS.git /tmp/Droidspaces-OSS
+          KERNEL_DIR="$GITHUB_WORKSPACE/kernel_platform/common"
+          PATCH_DIR="/tmp/Droidspaces-OSS/Documentation/resources/kernel-patches/GKI/below-kernel-6.12"
+
+          test -f "$KERNEL_DIR/include/linux/sched.h"
+          test -f "$KERNEL_DIR/include/linux/sched/user.h"
+          test -f "$KERNEL_DIR/arch/arm64/configs/gki_defconfig"
+
+          patch --dry-run --batch -p1 -d "$KERNEL_DIR" < "$PATCH_DIR/001.GKI-below-6.12-fix_sysvipc_kabi_6_7_8.patch"
+          patch --dry-run --batch -p1 -d "$KERNEL_DIR" < "$PATCH_DIR/002.5.10_or_lower_use_android_abi_padding_for_posix_mqueue.patch"
+          patch --batch -p1 -d "$KERNEL_DIR" < "$PATCH_DIR/001.GKI-below-6.12-fix_sysvipc_kabi_6_7_8.patch"
+          patch --batch -p1 -d "$KERNEL_DIR" < "$PATCH_DIR/002.5.10_or_lower_use_android_abi_padding_for_posix_mqueue.patch"
+
+          python3 - "$KERNEL_DIR/arch/arm64/configs/gki_defconfig" <<'PY'
+          import pathlib, re, sys
+          path = pathlib.Path(sys.argv[1])
+          text = path.read_text()
+          required = [
+              "CONFIG_SYSVIPC",
+              "CONFIG_POSIX_MQUEUE",
+              "CONFIG_IPC_NS",
+              "CONFIG_PID_NS",
+              "CONFIG_DEVTMPFS",
+              "CONFIG_NETFILTER_XT_MATCH_ADDRTYPE",
+          ]
+          for key in required:
+              pattern = re.compile(r"^(?:# " + re.escape(key) + r" is not set|" + re.escape(key) + r"=.*)$", re.M)
+              matches = list(pattern.finditer(text))
+              if matches:
+                  first = matches[0]
+                  text = text[:first.start()] + key + "=y" + text[first.end():]
+                  text = pattern.sub("", text)
+              else:
+                  text += ("" if text.endswith("\n") else "\n") + key + "=y\n"
+          path.write_text(text)
+          print("Enabled Droidspaces GKI options:")
+          for key in required:
+              found = re.findall(r"^" + re.escape(key) + r"=.*$", text, re.M)
+              if found != [key + "=y"]:
+                  raise SystemExit("Invalid final config for " + key + ": " + repr(found))
+              print(key + "=y")
+          PY
+
+      - name: Build Xiaomi 12 cupid kernel
+        run: |
+          set -o pipefail
+          ./build.sh cupid 2>&1 | tee "$GITHUB_WORKSPACE/build-cupid.log"
+
+      - name: Collect build outputs
+        if: always()
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/artifact-summary"
+          {
+            echo "Commit: $(git rev-parse HEAD 2>/dev/null || true)"
+            echo "Manifest: xiaomi-sm8450-kernel/manifest @ zeus-s-oss"
+            echo "Target: cupid"
+            echo "Kernel baseline: Android 12 / Linux 5.10"
+            echo
+            echo "Candidate output files:"
+            find device/qcom/cupid-kernel out/msm-kernel-cupid out/target/product/cupid -type f \
+              \( -name 'Image' -o -name 'Image.gz' -o -name '*.dtb' -o -name '*.dtbo' \
+                 -o -name '*.ko' -o -name 'boot.img' -o -name 'vendor_boot.img' \) \
+              -printf '%p %s bytes\n' 2>/dev/null | head -500 || true
+          } > "$GITHUB_WORKSPACE/artifact-summary/BUILD-OUTPUTS.txt"
+          if [ -f build-cupid.log ]; then cp build-cupid.log artifact-summary/; fi
+
+      - name: Upload kernel build artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cupid-droidspaces-kernel
+          path: |
+            device/qcom/cupid-kernel/
+            out/msm-kernel-cupid/arch/arm64/boot/Image
+            out/msm-kernel-cupid/arch/arm64/boot/Image.gz
+            out/msm-kernel-cupid/arch/arm64/boot/dts/**/*.dtb
+            out/msm-kernel-cupid/arch/arm64/boot/dts/**/*.dtbo
+            artifact-summary/
+          if-no-files-found: warn
+          compression-level: 1
