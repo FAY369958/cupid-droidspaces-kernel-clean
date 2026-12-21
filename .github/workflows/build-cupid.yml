@@ -57,49 +57,46 @@ jobs:
           patch --batch -p1 -d "$KERNEL_DIR" < "$PATCH_DIR/001.GKI-below-6.12-fix_sysvipc_kabi_6_7_8.patch"
           patch --batch -p1 -d "$KERNEL_DIR" < "$PATCH_DIR/002.5.10_or_lower_use_android_abi_padding_for_posix_mqueue.patch"
 
-          python3 - "$KERNEL_DIR/arch/arm64/configs/gki_defconfig" <<'PY'
-          import pathlib, re, sys
+          # Keep upstream gki_defconfig byte-for-byte intact: Xiaomi's
+          # check_defconfig compares savedefconfig against this source file.
+          # Apply Droidspaces-required options only after that check passes.
+          GKI_BUILD_CONFIG="$KERNEL_DIR/build.config.gki"
+          test -f "$GKI_BUILD_CONFIG"
+          python3 - "$GKI_BUILD_CONFIG" <<'PY'
+          import pathlib, sys
           path = pathlib.Path(sys.argv[1])
-          lines = path.read_text().splitlines()
-          required = [
-              "CONFIG_NAMESPACES",
-              "CONFIG_SYSVIPC",
-              "CONFIG_POSIX_MQUEUE",
-              "CONFIG_IPC_NS",
-              "CONFIG_PID_NS",
-              "CONFIG_DEVTMPFS",
-              "CONFIG_NETFILTER_XT_MATCH_ADDRTYPE",
-              "CONFIG_KASAN_HW_TAGS",
-          ]
-          disabled = []
-          for key in required:
-              pattern = re.compile(r"^(?:# " + re.escape(key) + r" is not set|" + re.escape(key) + r"=.*)$")
-              matches = [i for i, line in enumerate(lines) if pattern.match(line)]
-              if matches:
-                  lines[matches[0]] = key + "=y"
-                  for i in reversed(matches[1:]):
-                      del lines[i]
-              else:
-                  lines.append(key + "=y")
-          for key in disabled:
-              pattern = re.compile(r"^(?:# " + re.escape(key) + r" is not set|" + re.escape(key) + r"=.*)$")
-              lines = [line for line in lines if not pattern.match(line)]
-              lines.append("# " + key + " is not set")
-          path.write_text("\n".join(lines) + "\n")
-          for key in required:
-              found = [line for line in lines if line.startswith(key + "=") or line == "# " + key + " is not set"]
-              if found != [key + "=y"]:
-                  raise SystemExit("Invalid final config for " + key + ": " + repr(found))
-              print(key + "=y")
-          for key in disabled:
-              found = [line for line in lines if line.startswith(key + "=") or line == "# " + key + " is not set"]
-              if found != ["# " + key + " is not set"]:
-                  raise SystemExit("Invalid disabled config for " + key + ": " + repr(found))
-              print("# " + key + " is not set")
+          source = path.read_text()
+          anchor = 'POST_DEFCONFIG_CMDS="check_defconfig"'
+          if source.count(anchor) != 1:
+              raise SystemExit("ERROR: unexpected build.config.gki POST_DEFCONFIG_CMDS anchor")
+          addition = r"""
+          function apply_cupid_droidspaces_config() {
+            "${ROOT_DIR}/${KERNEL_DIR}/scripts/config" --file "${OUT_DIR}/.config" \
+              --enable NAMESPACES \
+              --enable SYSVIPC \
+              --enable POSIX_MQUEUE \
+              --enable IPC_NS \
+              --enable PID_NS \
+              --enable DEVTMPFS \
+              --enable NETFILTER_XT_MATCH_ADDRTYPE \
+              --enable KASAN_HW_TAGS
+            (
+              cd "${ROOT_DIR}/${KERNEL_DIR}"
+              make "${TOOL_ARGS[@]}" O="${OUT_DIR}" "${MAKE_ARGS[@]}" olddefconfig
+            )
+            for key in CONFIG_NAMESPACES CONFIG_SYSVIPC CONFIG_POSIX_MQUEUE CONFIG_IPC_NS CONFIG_PID_NS CONFIG_DEVTMPFS CONFIG_NETFILTER_XT_MATCH_ADDRTYPE CONFIG_KASAN_HW_TAGS; do
+              grep -qx "${key}=y" "${OUT_DIR}/.config" || {
+                echo "ERROR: Kconfig did not retain ${key}=y" >&2
+                return 1
+              }
+            done
+            echo "DROIDSPACES_POST_DEFCONFIG_CONFIG=PASS"
+          }
+          append_cmd POST_DEFCONFIG_CMDS 'apply_cupid_droidspaces_config'
+          """
+          path.write_text(source.replace(anchor, anchor + "\\n" + addition, 1))
           PY
 
-          # Avoid savedefconfig round-tripping: the previous round-trip dropped
-          # CONFIG_KASAN_HW_TAGS. Verify resolved settings after Xiaomi build.
           mkdir -p "$GITHUB_WORKSPACE/src/out/target/product/cupid"
 
       - name: Build Xiaomi 12 cupid kernel
