@@ -1,4 +1,4 @@
-name: Build cupid Droidspaces kernel
+name: Build cupid Droidspaces kernel + AnyKernel3 ZIP
 
 on:
   workflow_dispatch:
@@ -72,14 +72,12 @@ jobs:
               pattern = re.compile(r"^(?:# " + re.escape(key) + r" is not set|" + re.escape(key) + r"=.*)$")
               matches = [i for i, line in enumerate(lines) if pattern.match(line)]
               if matches:
-                  first = matches[0]
-                  lines[first] = key + "=y"
+                  lines[matches[0]] = key + "=y"
                   for i in reversed(matches[1:]):
                       del lines[i]
               else:
                   lines.append(key + "=y")
           path.write_text("\\n".join(lines) + "\\n")
-          print("Verified Droidspaces GKI config:")
           for key in required:
               found = [line for line in lines if line.startswith(key + "=") or line == "# " + key + " is not set"]
               if found != [key + "=y"]:
@@ -91,7 +89,52 @@ jobs:
         working-directory: src
         run: |
           set -o pipefail
-          ./build.sh cupid 2>&1 | tee "$GITHUB_WORKSPACE/build-cupid.log"
+          bash ./build.sh cupid 2>&1 | tee "$GITHUB_WORKSPACE/build-cupid.log"
+
+      - name: Package AnyKernel3 flashable kernel ZIP
+        working-directory: src
+        run: |
+          set -euo pipefail
+          IMAGE="$GITHUB_WORKSPACE/src/out/msm-kernel-cupid/arch/arm64/boot/Image"
+          if [ ! -s "$IMAGE" ]; then
+            IMAGE="$(find "$GITHUB_WORKSPACE/src" -type f -path '*/arch/arm64/boot/Image' -size +10M -print -quit)"
+          fi
+          test -s "$IMAGE" || { echo "ERROR: compiled kernel Image not found; refusing to make empty ZIP"; exit 1; }
+
+          PKG="$GITHUB_WORKSPACE/AnyKernel3-cupid"
+          git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git "$PKG"
+          cp "$IMAGE" "$PKG/Image"
+
+          python3 - "$PKG/anykernel.sh" <<'PY'
+          import pathlib, re, sys
+          p = pathlib.Path(sys.argv[1])
+          s = p.read_text()
+          replacements = {
+              r"(?m)^kernel.string=.*$": "kernel.string=Droidspaces Xiaomi 12 cupid Android 12 Linux 5.10",
+              r"(?m)^do.devicecheck=.*$": "do.devicecheck=1",
+              r"(?m)^device.name1=.*$": "device.name1=cupid",
+              r"(?m)^do.modules=.*$": "do.modules=0",
+              r"(?m)^do.systemless=.*$": "do.systemless=0",
+              r"(?m)^BLOCK=.*$": "BLOCK=boot;",
+              r"(?m)^IS_SLOT_DEVICE=.*$": "IS_SLOT_DEVICE=1;",
+              r"(?m)^SLOT_SELECT=.*$": "SLOT_SELECT=active;",
+              r"(?m)^PATCH_VBMETA_FLAG=.*$": "PATCH_VBMETA_FLAG=0;",
+          }
+          for pat, val in replacements.items():
+              if re.search(pat, s):
+                  s = re.sub(pat, val, s, count=1)
+              else:
+                  s += "\\n" + val + "\\n"
+          p.write_text(s)
+          PY
+
+          mkdir -p "$GITHUB_WORKSPACE/release"
+          cd "$PKG"
+          zip -qr9 "$GITHUB_WORKSPACE/release/cupid-droidspaces-android12-5.10-AnyKernel3.zip" . -x '.git/*' 'README.md' '*placeholder*'
+          unzip -t "$GITHUB_WORKSPACE/release/cupid-droidspaces-android12-5.10-AnyKernel3.zip"
+          sha256sum "$GITHUB_WORKSPACE/release/cupid-droidspaces-android12-5.10-AnyKernel3.zip" > "$GITHUB_WORKSPACE/release/SHA256SUMS.txt"
+          echo "Packaged kernel Image: $IMAGE"
+          ls -lh "$GITHUB_WORKSPACE/release/"
 
       - name: Collect build outputs
         if: always()
@@ -101,22 +144,23 @@ jobs:
             echo "Manifest: xiaomi-sm8450-kernel/manifest @ zeus-s-oss"
             echo "Target: cupid"
             echo "Kernel baseline: Android 12 / Linux 5.10"
+            echo "Build command: bash ./build.sh cupid"
+            echo "AnyKernel3 package is only created if a non-empty compiled Image exists."
             echo
-            echo "Candidate output files:"
-            cd "$GITHUB_WORKSPACE/src"
-            find device/qcom/cupid-kernel out/msm-kernel-cupid out/target/product/cupid -type f \
+            find "$GITHUB_WORKSPACE/src" -type f \
               \( -name 'Image' -o -name 'Image.gz' -o -name '*.dtb' -o -name '*.dtbo' \
                  -o -name '*.ko' -o -name 'boot.img' -o -name 'vendor_boot.img' \) \
               -printf '%p %s bytes\\n' 2>/dev/null | head -500 || true
           } > "$GITHUB_WORKSPACE/artifact-summary/BUILD-OUTPUTS.txt"
           if [ -f "$GITHUB_WORKSPACE/build-cupid.log" ]; then cp "$GITHUB_WORKSPACE/build-cupid.log" "$GITHUB_WORKSPACE/artifact-summary/"; fi
 
-      - name: Upload kernel build artifacts
+      - name: Upload kernel image and flashable ZIP
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: cupid-droidspaces-kernel
+          name: cupid-droidspaces-kernel-and-flash-zip
           path: |
+            release/
             src/device/qcom/cupid-kernel/
             src/out/msm-kernel-cupid/arch/arm64/boot/Image
             src/out/msm-kernel-cupid/arch/arm64/boot/Image.gz
