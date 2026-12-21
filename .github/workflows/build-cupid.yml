@@ -94,7 +94,7 @@ jobs:
           }
           append_cmd POST_DEFCONFIG_CMDS 'apply_cupid_droidspaces_config'
           """
-          path.write_text(source.replace(anchor, anchor + "\\n" + addition, 1))
+          path.write_text(source.replace(anchor, anchor + "\n" + addition, 1))
           PY
 
           mkdir -p "$GITHUB_WORKSPACE/src/out/target/product/cupid"
