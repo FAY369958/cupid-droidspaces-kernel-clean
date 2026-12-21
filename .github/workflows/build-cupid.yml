@@ -196,6 +196,17 @@ jobs:
             for f in .config abi_symbollist.raw Module.symvers; do
               if [ -s "$OUT/$f" ]; then cp "$OUT/$f" "$GITHUB_WORKSPACE/artifact-summary/$f"; fi
             done
+            if [ -s "$OUT/.config" ]; then
+              cp "$OUT/.config" "$GITHUB_WORKSPACE/artifact-summary/kernel.config.txt"
+              grep -E '^(CONFIG_(CFI|CFI_CLANG|CFI_PERMISSIVE|LTO_CLANG|LTO_CLANG_THIN|KASAN|KASAN_GENERIC|KASAN_INLINE|KASAN_OUTLINE|KASAN_SW_TAGS|MODULES|TRIM_UNUSED_KSYMS|UNUSED_KSYMS_WHITELIST|DEBUG_INFO|NAMESPACES|SYSVIPC|POSIX_MQUEUE|IPC_NS|PID_NS|DEVTMPFS|NETFILTER_XT_MATCH_ADDRTYPE)=|# CONFIG_(CFI|CFI_CLANG|CFI_PERMISSIVE|LTO_CLANG|LTO_CLANG_THIN|KASAN|KASAN_GENERIC|KASAN_INLINE|KASAN_OUTLINE|KASAN_SW_TAGS|TRIM_UNUSED_KSYMS|DEBUG_INFO) is not set)' "$OUT/.config" > "$GITHUB_WORKSPACE/artifact-summary/KERNEL-ABI-CONFIG.txt" || true
+            fi
+            {
+              for sym in __cfi_slowpath kasan_flag_enabled; do
+                echo "===== $sym ====="
+                grep -w "$sym" "$OUT/Module.symvers" || echo "NOT PRESENT IN Module.symvers"
+                grep -w "$sym" "$OUT/abi_symbollist.raw" || echo "NOT PRESENT IN abi_symbollist.raw"
+              done
+            } > "$GITHUB_WORKSPACE/artifact-summary/KERNEL-ABI-SYMBOL-CHECK.txt"
             if [ -s "$GITHUB_WORKSPACE/src/out/msm-kernel-cupid/gki_kernel/dist/abi_symbollist" ]; then
               cp "$GITHUB_WORKSPACE/src/out/msm-kernel-cupid/gki_kernel/dist/abi_symbollist" "$GITHUB_WORKSPACE/artifact-summary/abi_symbollist-source"
             fi
