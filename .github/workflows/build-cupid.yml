@@ -79,7 +79,7 @@ jobs:
                       del lines[i]
               else:
                   lines.append(key + "=y")
-          path.write_text("\\n".join(lines) + "\\n")
+          path.write_text("\n".join(lines) + "\n")
           for key in required:
               found = [line for line in lines if line.startswith(key + "=") or line == "# " + key + " is not set"]
               if found != [key + "=y"]:
