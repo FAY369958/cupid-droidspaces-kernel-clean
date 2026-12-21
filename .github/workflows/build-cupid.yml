@@ -91,8 +91,8 @@ jobs:
           cd "$GITHUB_WORKSPACE/src"
           OUT="$GITHUB_WORKSPACE/src/out/msm-kernel-cupid/gki_kernel/common"
           mkdir -p "$OUT"
-          make LLVM=1 LLVM_IAS=1 DEPMOD=depmod DTC=dtc O="$OUT" gki_defconfig
-          make LLVM=1 LLVM_IAS=1 DEPMOD=depmod DTC=dtc O="$OUT" savedefconfig
+          make -C "$GITHUB_WORKSPACE/src/kernel_platform/common" LLVM=1 LLVM_IAS=1 DEPMOD=depmod DTC=dtc O="$OUT" gki_defconfig
+          make -C "$GITHUB_WORKSPACE/src/kernel_platform/common" LLVM=1 LLVM_IAS=1 DEPMOD=depmod DTC=dtc O="$OUT" savedefconfig
           cp "$OUT/defconfig" "$GITHUB_WORKSPACE/src/kernel_platform/common/arch/arm64/configs/gki_defconfig"
 
           # Xiaomi build helper expects this temporary product path to exist.
