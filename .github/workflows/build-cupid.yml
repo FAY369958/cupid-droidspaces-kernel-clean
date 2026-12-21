@@ -91,6 +91,9 @@ jobs:
           # resolved .config, not just the text file.
           cd "$GITHUB_WORKSPACE/src"
           OUT="$GITHUB_WORKSPACE/src/out/msm-kernel-cupid/gki_kernel/common"
+          CLANG_BIN="$GITHUB_WORKSPACE/src/prebuilts-master/clang/host/linux-x86/clang-r416183b/bin"
+          test -x "$CLANG_BIN/clang" || { echo "ERROR: expected Android 12 clang-r416183b toolchain missing"; exit 1; }
+          export PATH="$CLANG_BIN:$PATH"
           mkdir -p "$OUT"
           make -C "$GITHUB_WORKSPACE/src/kernel_platform/common" LLVM=1 LLVM_IAS=1 DEPMOD=depmod DTC=dtc O="$OUT" gki_defconfig
           make -C "$GITHUB_WORKSPACE/src/kernel_platform/common" LLVM=1 LLVM_IAS=1 DEPMOD=depmod DTC=dtc O="$OUT" savedefconfig
