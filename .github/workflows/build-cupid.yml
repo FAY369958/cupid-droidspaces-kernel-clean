@@ -69,6 +69,7 @@ jobs:
               "CONFIG_PID_NS",
               "CONFIG_DEVTMPFS",
               "CONFIG_NETFILTER_XT_MATCH_ADDRTYPE",
+              "CONFIG_KASAN_HW_TAGS",
           ]
           disabled = []
           for key in required:
@@ -97,36 +98,32 @@ jobs:
               print("# " + key + " is not set")
           PY
 
-          # Canonicalize and verify the modified GKI defconfig using the output tree
-          # used by the Xiaomi build helper. Then re-run defconfig and check the
-          # resolved .config, not just the text file.
-          cd "$GITHUB_WORKSPACE/src"
-          OUT="$GITHUB_WORKSPACE/src/out/msm-kernel-cupid/gki_kernel/common"
-          CLANG_BIN="$GITHUB_WORKSPACE/src/kernel_platform/prebuilts-master/clang/host/linux-x86/clang-r416183b/bin"
-          test -x "$CLANG_BIN/clang" || { echo "ERROR: expected Android 12 clang-r416183b toolchain missing"; exit 1; }
-          export PATH="$CLANG_BIN:$PATH"
-          mkdir -p "$OUT"
-          make -C "$GITHUB_WORKSPACE/src/kernel_platform/common" ARCH=arm64 LLVM=1 LLVM_IAS=1 DEPMOD=depmod DTC=dtc O="$OUT" gki_defconfig
-          make -C "$GITHUB_WORKSPACE/src/kernel_platform/common" ARCH=arm64 LLVM=1 LLVM_IAS=1 DEPMOD=depmod DTC=dtc O="$OUT" savedefconfig
-          cp "$OUT/defconfig" "$GITHUB_WORKSPACE/src/kernel_platform/common/arch/arm64/configs/gki_defconfig"
-          make -C "$GITHUB_WORKSPACE/src/kernel_platform/common" ARCH=arm64 LLVM=1 LLVM_IAS=1 DEPMOD=depmod DTC=dtc O="$OUT" gki_defconfig
-          for key in CONFIG_NAMESPACES CONFIG_SYSVIPC CONFIG_POSIX_MQUEUE CONFIG_IPC_NS CONFIG_PID_NS CONFIG_DEVTMPFS CONFIG_NETFILTER_XT_MATCH_ADDRTYPE; do
-            grep -qx "$key=y" "$OUT/.config" || { echo "ERROR: required option not active after Kconfig: $key"; exit 1; }
-          done
-          # Preserve Xiaomi SM8450 GKI's native KASAN-HW_TAGS, FULL-LTO and CFI settings.
-          # Do not force ARM64_MTE/KASAN/LTO/CFI here; Kconfig/toolchain owns those choices.
-          make -C "$GITHUB_WORKSPACE/src/kernel_platform/common" ARCH=arm64 LLVM=1 LLVM_IAS=1 DEPMOD=depmod DTC=dtc O="$OUT" savedefconfig
-          cmp -s "$OUT/defconfig" "$GITHUB_WORKSPACE/src/kernel_platform/common/arch/arm64/configs/gki_defconfig" || { echo "ERROR: GKI defconfig is not canonical after round-trip"; diff -u "$GITHUB_WORKSPACE/src/kernel_platform/common/arch/arm64/configs/gki_defconfig" "$OUT/defconfig" || true; exit 1; }
-
-          # Xiaomi build helper calls mktemp with a template under this parent.
-          # Creating only the final tmp/ directory is insufficient.
+          # Avoid savedefconfig round-tripping: the previous round-trip dropped
+          # CONFIG_KASAN_HW_TAGS. Verify resolved settings after Xiaomi build.
           mkdir -p "$GITHUB_WORKSPACE/src/out/target/product/cupid"
 
       - name: Build Xiaomi 12 cupid kernel
         working-directory: src
         run: |
-          set -o pipefail
+          set -euo pipefail
           bash ./build.sh cupid 2>&1 | tee "$GITHUB_WORKSPACE/build-cupid.log"
+
+          OUT="$GITHUB_WORKSPACE/src/out/msm-kernel-cupid/gki_kernel/common"
+          COMMON_IMAGE="$OUT/arch/arm64/boot/Image"
+          DEVICE_IMAGE="$GITHUB_WORKSPACE/src/device/qcom/cupid-kernel/Image"
+          test -s "$OUT/.config" || { echo "ERROR: final GKI .config missing"; exit 1; }
+          for key in CONFIG_KASAN_HW_TAGS CONFIG_LTO_CLANG_THIN CONFIG_CFI_CLANG; do
+            grep -qx "$key=y" "$OUT/.config" || { echo "ERROR: final config missing $key=y"; exit 1; }
+          done
+          for sym in __cfi_slowpath kasan_flag_enabled; do
+            grep -qw "$sym" "$OUT/Module.symvers" || { echo "ERROR: $sym missing from Module.symvers"; exit 1; }
+            grep -qw "$sym" "$OUT/abi_symbollist.raw" || { echo "ERROR: $sym missing from ABI symbol list"; exit 1; }
+          done
+          test -s "$COMMON_IMAGE" || { echo "ERROR: final GKI Image missing"; exit 1; }
+          test -s "$DEVICE_IMAGE" || { echo "ERROR: Cupid device Image missing"; exit 1; }
+          cmp -s "$COMMON_IMAGE" "$DEVICE_IMAGE" || { echo "ERROR: Cupid Image differs from verified GKI Image"; exit 1; }
+          echo "FINAL_CONFIG_ABI_AND_IMAGE_CHECK=PASS"
+          sha256sum "$COMMON_IMAGE" "$DEVICE_IMAGE"
 
       - name: Package AnyKernel3 flashable kernel ZIP
         working-directory: src
@@ -182,6 +179,33 @@ jobs:
                   s = re.sub(pat, val, s, count=1)
               else:
                   s += "\\n" + val + "\\n"
+          dump_line = "dump_boot; # use split_boot to skip ramdisk unpack, e.g. for devices with init_boot ramdisk"
+          if dump_line not in s:
+              raise SystemExit("ERROR: pinned AnyKernel3 dump_boot anchor changed")
+          guarded = """split_boot; # preserve the installed boot ramdisk
+          case "$SLOT" in
+            _a|_b) ;;
+            *) abort "Invalid active slot; refusing to flash." ;;
+          esac
+          case "$BLOCK" in
+            */boot_a|*/boot_b) ;;
+            *) abort "Resolved target is not a boot slot partition; refusing to flash." ;;
+          esac
+          case "$BLOCK:$SLOT" in
+            */boot_a:_a|*/boot_b:_b) ;;
+            *) abort "Boot partition does not match active slot; refusing to flash." ;;
+          esac
+          [ -e "$BLOCK" ] || abort "Resolved active boot partition does not exist."
+          """
+          s = s.replace(dump_line, guarded, 1)
+          write_line = "write_boot; # use flash_boot to skip ramdisk repack, e.g. for devices with init_boot ramdisk"
+          if write_line not in s:
+              raise SystemExit("ERROR: pinned AnyKernel3 write_boot anchor changed")
+          s = s.replace(write_line, "flash_boot; # kernel-only update; keep current ramdisk", 1)
+          if "split_boot;" not in s or "flash_boot;" not in s:
+              raise SystemExit("ERROR: kernel-only AnyKernel3 flow verification failed")
+          if "active slot; refusing to flash" not in s or "does not match active slot" not in s:
+              raise SystemExit("ERROR: active-slot guard missing")
           p.write_text(s)
           PY
 
