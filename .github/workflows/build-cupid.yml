@@ -118,17 +118,18 @@ jobs:
           set -euo pipefail
           IMAGE=""
           for candidate in \
-            "$GITHUB_WORKSPACE/src/out/msm-kernel-cupid/arch/arm64/boot/Image.gz-dtb" \
+            "$GITHUB_WORKSPACE/src/device/qcom/cupid-kernel/Image" \
+            "$GITHUB_WORKSPACE/src/out/msm-kernel-cupid/arch/arm64/boot/Image" \
             "$GITHUB_WORKSPACE/src/out/msm-kernel-cupid/arch/arm64/boot/Image.gz" \
-            "$GITHUB_WORKSPACE/src/out/msm-kernel-cupid/arch/arm64/boot/Image"; do
+            "$GITHUB_WORKSPACE/src/out/msm-kernel-cupid/arch/arm64/boot/Image.gz-dtb"; do
             if [ -s "$candidate" ]; then IMAGE="$candidate"; break; fi
           done
           if [ -z "$IMAGE" ]; then
-            IMAGE="$(find "$GITHUB_WORKSPACE/src" -type f \
+            IMAGE="$(find "$GITHUB_WORKSPACE/src/device/qcom/cupid-kernel" "$GITHUB_WORKSPACE/src/out/msm-kernel-cupid/arch/arm64/boot" -type f \
               \( -name 'Image.gz-dtb' -o -name 'Image.gz' -o -name 'Image' \) \
-              -size +10M -print -quit)"
+              -size +10M -print -quit 2>/dev/null)"
           fi
-          test -s "$IMAGE" || { echo "ERROR: compiled kernel image not found; refusing to make empty ZIP"; exit 1; }
+          test -n "$IMAGE" && test -s "$IMAGE" || { echo "ERROR: cupid build kernel image not found in target artifact/output paths; refusing to package an unrelated Image"; exit 1; }
 
           PKG="$GITHUB_WORKSPACE/AnyKernel3-cupid"
           git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git "$PKG"
