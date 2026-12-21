@@ -85,6 +85,19 @@ jobs:
               print(key + "=y")
           PY
 
+          # Canonicalize the modified GKI defconfig using the exact output tree
+          # the Xiaomi build script uses. The build script compares savedefconfig
+          # against the checked-in defconfig and aborts on redundant entries.
+          cd "$GITHUB_WORKSPACE/src"
+          OUT="$GITHUB_WORKSPACE/src/out/msm-kernel-cupid/gki_kernel/common"
+          mkdir -p "$OUT"
+          make LLVM=1 LLVM_IAS=1 DEPMOD=depmod DTC=dtc O="$OUT" gki_defconfig
+          make LLVM=1 LLVM_IAS=1 DEPMOD=depmod DTC=dtc O="$OUT" savedefconfig
+          cp "$OUT/defconfig" "$GITHUB_WORKSPACE/src/kernel_platform/common/arch/arm64/configs/gki_defconfig"
+
+          # Xiaomi build helper expects this temporary product path to exist.
+          mkdir -p "$GITHUB_WORKSPACE/src/out/target/product/cupid/tmp"
+
       - name: Build Xiaomi 12 cupid kernel
         working-directory: src
         run: |
