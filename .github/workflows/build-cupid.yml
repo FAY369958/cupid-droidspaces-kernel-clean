@@ -95,11 +95,19 @@ jobs:
         working-directory: src
         run: |
           set -euo pipefail
-          IMAGE="$GITHUB_WORKSPACE/src/out/msm-kernel-cupid/arch/arm64/boot/Image"
-          if [ ! -s "$IMAGE" ]; then
-            IMAGE="$(find "$GITHUB_WORKSPACE/src" -type f -path '*/arch/arm64/boot/Image' -size +10M -print -quit)"
+          IMAGE=""
+          for candidate in \
+            "$GITHUB_WORKSPACE/src/out/msm-kernel-cupid/arch/arm64/boot/Image.gz-dtb" \
+            "$GITHUB_WORKSPACE/src/out/msm-kernel-cupid/arch/arm64/boot/Image.gz" \
+            "$GITHUB_WORKSPACE/src/out/msm-kernel-cupid/arch/arm64/boot/Image"; do
+            if [ -s "$candidate" ]; then IMAGE="$candidate"; break; fi
+          done
+          if [ -z "$IMAGE" ]; then
+            IMAGE="$(find "$GITHUB_WORKSPACE/src" -type f \
+              \( -name 'Image.gz-dtb' -o -name 'Image.gz' -o -name 'Image' \) \
+              -size +10M -print -quit)"
           fi
-          test -s "$IMAGE" || { echo "ERROR: compiled kernel Image not found; refusing to make empty ZIP"; exit 1; }
+          test -s "$IMAGE" || { echo "ERROR: compiled kernel image not found; refusing to make empty ZIP"; exit 1; }
 
           PKG="$GITHUB_WORKSPACE/AnyKernel3-cupid"
           git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git "$PKG"
