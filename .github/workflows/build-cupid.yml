@@ -69,11 +69,8 @@ jobs:
               "CONFIG_PID_NS",
               "CONFIG_DEVTMPFS",
               "CONFIG_NETFILTER_XT_MATCH_ADDRTYPE",
-              "CONFIG_ARM64_MTE",
-              "CONFIG_KASAN",
-              "CONFIG_KASAN_HW_TAGS",
           ]
-          disabled = ["CONFIG_KASAN_GENERIC", "CONFIG_KASAN_SW_TAGS"]
+          disabled = []
           for key in required:
               pattern = re.compile(r"^(?:# " + re.escape(key) + r" is not set|" + re.escape(key) + r"=.*)$")
               matches = [i for i, line in enumerate(lines) if pattern.match(line)]
@@ -113,18 +110,11 @@ jobs:
           make -C "$GITHUB_WORKSPACE/src/kernel_platform/common" ARCH=arm64 LLVM=1 LLVM_IAS=1 DEPMOD=depmod DTC=dtc O="$OUT" savedefconfig
           cp "$OUT/defconfig" "$GITHUB_WORKSPACE/src/kernel_platform/common/arch/arm64/configs/gki_defconfig"
           make -C "$GITHUB_WORKSPACE/src/kernel_platform/common" ARCH=arm64 LLVM=1 LLVM_IAS=1 DEPMOD=depmod DTC=dtc O="$OUT" gki_defconfig
-          for key in CONFIG_NAMESPACES CONFIG_SYSVIPC CONFIG_POSIX_MQUEUE CONFIG_IPC_NS CONFIG_PID_NS CONFIG_DEVTMPFS CONFIG_NETFILTER_XT_MATCH_ADDRTYPE CONFIG_ARM64_MTE CONFIG_KASAN CONFIG_KASAN_HW_TAGS; do
+          for key in CONFIG_NAMESPACES CONFIG_SYSVIPC CONFIG_POSIX_MQUEUE CONFIG_IPC_NS CONFIG_PID_NS CONFIG_DEVTMPFS CONFIG_NETFILTER_XT_MATCH_ADDRTYPE; do
             grep -qx "$key=y" "$OUT/.config" || { echo "ERROR: required option not active after Kconfig: $key"; exit 1; }
           done
-          for key in CONFIG_KASAN_GENERIC CONFIG_KASAN_SW_TAGS; do
-            if grep -qx "$key=y" "$OUT/.config"; then
-              echo "ERROR: incompatible KASAN mode active: $key"
-              exit 1
-            fi
-          done
-          # Android 12 5.10 Kconfig gates Clang LTO on !KASAN or HW_TAGS.
-          # The build helper later selects ThinLTO; HW_TAGS is needed to keep
-          # that choice available and to export kasan_flag_enabled.
+          # Preserve Xiaomi SM8450 GKI's native KASAN-HW_TAGS, FULL-LTO and CFI settings.
+          # Do not force ARM64_MTE/KASAN/LTO/CFI here; Kconfig/toolchain owns those choices.
           make -C "$GITHUB_WORKSPACE/src/kernel_platform/common" ARCH=arm64 LLVM=1 LLVM_IAS=1 DEPMOD=depmod DTC=dtc O="$OUT" savedefconfig
           cmp -s "$OUT/defconfig" "$GITHUB_WORKSPACE/src/kernel_platform/common/arch/arm64/configs/gki_defconfig" || { echo "ERROR: GKI defconfig is not canonical after round-trip"; diff -u "$GITHUB_WORKSPACE/src/kernel_platform/common/arch/arm64/configs/gki_defconfig" "$OUT/defconfig" || true; exit 1; }
 
