@@ -69,12 +69,6 @@ jobs:
               "CONFIG_PID_NS",
               "CONFIG_DEVTMPFS",
               "CONFIG_NETFILTER_XT_MATCH_ADDRTYPE",
-              # Match Android 12 GKI ABI build mode: HW_TAGS permits LTO,
-              # and CFI then provides the __cfi_slowpath KMI export.
-              "CONFIG_KASAN",
-              "CONFIG_KASAN_HW_TAGS",
-              "CONFIG_LTO_CLANG_THIN",
-              "CONFIG_CFI_CLANG",
           ]
           for key in required:
               pattern = re.compile(r"^(?:# " + re.escape(key) + r" is not set|" + re.escape(key) + r"=.*)$")
@@ -85,12 +79,6 @@ jobs:
                       del lines[i]
               else:
                   lines.append(key + "=y")
-          # Generic KASAN prevents HAS_LTO_CLANG in this 5.10 tree.
-          # Android 12 GKI uses HW_TAGS, allowing LTO and CFI KMI exports.
-          for key in ("CONFIG_KASAN_GENERIC", "CONFIG_KASAN_SW_TAGS"):
-              pattern = re.compile(r"^(?:# " + re.escape(key) + r" is not set|" + re.escape(key) + r"=.*)$")
-              lines = [line for line in lines if not pattern.match(line)]
-              lines.append("# " + key + " is not set")
           path.write_text("\n".join(lines) + "\n")
           for key in required:
               found = [line for line in lines if line.startswith(key + "=") or line == "# " + key + " is not set"]
@@ -112,15 +100,12 @@ jobs:
           make -C "$GITHUB_WORKSPACE/src/kernel_platform/common" ARCH=arm64 LLVM=1 LLVM_IAS=1 DEPMOD=depmod DTC=dtc O="$OUT" savedefconfig
           cp "$OUT/defconfig" "$GITHUB_WORKSPACE/src/kernel_platform/common/arch/arm64/configs/gki_defconfig"
           make -C "$GITHUB_WORKSPACE/src/kernel_platform/common" ARCH=arm64 LLVM=1 LLVM_IAS=1 DEPMOD=depmod DTC=dtc O="$OUT" gki_defconfig
-          for key in CONFIG_NAMESPACES CONFIG_SYSVIPC CONFIG_POSIX_MQUEUE CONFIG_IPC_NS CONFIG_PID_NS CONFIG_DEVTMPFS CONFIG_NETFILTER_XT_MATCH_ADDRTYPE CONFIG_KASAN CONFIG_KASAN_HW_TAGS CONFIG_LTO_CLANG_THIN CONFIG_CFI_CLANG; do
-            grep -qx "$key=y" "$OUT/.config" || { echo "ERROR: required option not active after Kconfig: $key"; exit 1; }
+          for key in CONFIG_NAMESPACES CONFIG_SYSVIPC CONFIG_POSIX_MQUEUE CONFIG_IPC_NS CONFIG_PID_NS CONFIG_DEVTMPFS CONFIG_NETFILTER_XT_MATCH_ADDRTYPE; do
+            grep -qx "$key=y" "$OUT/.config" || { echo "ERROR: required Droidspaces option not active after Kconfig: $key"; exit 1; }
           done
-          for key in CONFIG_KASAN_GENERIC CONFIG_KASAN_SW_TAGS; do
-            if grep -qx "$key=y" "$OUT/.config"; then
-              echo "ERROR: incompatible KASAN mode remained enabled after Kconfig: $key"
-              exit 1
-            fi
-          done
+          # Do not force sanitizer/LTO/CFI modes: preserve Xiaomi's stock GKI
+          # toolchain/ABI configuration. Droidspaces requires namespace/IPC,
+          # devtmpfs and netfilter options, not KASAN instrumentation.
           make -C "$GITHUB_WORKSPACE/src/kernel_platform/common" ARCH=arm64 LLVM=1 LLVM_IAS=1 DEPMOD=depmod DTC=dtc O="$OUT" savedefconfig
           cmp -s "$OUT/defconfig" "$GITHUB_WORKSPACE/src/kernel_platform/common/arch/arm64/configs/gki_defconfig" || { echo "ERROR: GKI defconfig is not canonical after round-trip"; diff -u "$GITHUB_WORKSPACE/src/kernel_platform/common/arch/arm64/configs/gki_defconfig" "$OUT/defconfig" || true; exit 1; }
 
