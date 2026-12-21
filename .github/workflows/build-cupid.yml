@@ -61,6 +61,7 @@ jobs:
           path = pathlib.Path(sys.argv[1])
           lines = path.read_text().splitlines()
           required = [
+              "CONFIG_NAMESPACES",
               "CONFIG_SYSVIPC",
               "CONFIG_POSIX_MQUEUE",
               "CONFIG_IPC_NS",
@@ -85,18 +86,25 @@ jobs:
               print(key + "=y")
           PY
 
-          # Canonicalize the modified GKI defconfig using the exact output tree
-          # the Xiaomi build script uses. The build script compares savedefconfig
-          # against the checked-in defconfig and aborts on redundant entries.
+          # Canonicalize and verify the modified GKI defconfig using the output tree
+          # used by the Xiaomi build helper. Then re-run defconfig and check the
+          # resolved .config, not just the text file.
           cd "$GITHUB_WORKSPACE/src"
           OUT="$GITHUB_WORKSPACE/src/out/msm-kernel-cupid/gki_kernel/common"
           mkdir -p "$OUT"
           make -C "$GITHUB_WORKSPACE/src/kernel_platform/common" LLVM=1 LLVM_IAS=1 DEPMOD=depmod DTC=dtc O="$OUT" gki_defconfig
           make -C "$GITHUB_WORKSPACE/src/kernel_platform/common" LLVM=1 LLVM_IAS=1 DEPMOD=depmod DTC=dtc O="$OUT" savedefconfig
           cp "$OUT/defconfig" "$GITHUB_WORKSPACE/src/kernel_platform/common/arch/arm64/configs/gki_defconfig"
+          make -C "$GITHUB_WORKSPACE/src/kernel_platform/common" LLVM=1 LLVM_IAS=1 DEPMOD=depmod DTC=dtc O="$OUT" gki_defconfig
+          for key in CONFIG_NAMESPACES CONFIG_SYSVIPC CONFIG_POSIX_MQUEUE CONFIG_IPC_NS CONFIG_PID_NS CONFIG_DEVTMPFS CONFIG_NETFILTER_XT_MATCH_ADDRTYPE; do
+            grep -qx "$key=y" "$OUT/.config" || { echo "ERROR: required option not active after Kconfig: $key"; exit 1; }
+          done
+          make -C "$GITHUB_WORKSPACE/src/kernel_platform/common" LLVM=1 LLVM_IAS=1 DEPMOD=depmod DTC=dtc O="$OUT" savedefconfig
+          cmp -s "$OUT/defconfig" "$GITHUB_WORKSPACE/src/kernel_platform/common/arch/arm64/configs/gki_defconfig" || { echo "ERROR: GKI defconfig is not canonical after round-trip"; diff -u "$GITHUB_WORKSPACE/src/kernel_platform/common/arch/arm64/configs/gki_defconfig" "$OUT/defconfig" || true; exit 1; }
 
-          # Xiaomi build helper expects this temporary product path to exist.
-          mkdir -p "$GITHUB_WORKSPACE/src/out/target/product/cupid/tmp"
+          # Xiaomi build helper calls mktemp with a template under this parent.
+          # Creating only the final tmp/ directory is insufficient.
+          mkdir -p "$GITHUB_WORKSPACE/src/out/target/product/cupid"
 
       - name: Build Xiaomi 12 cupid kernel
         working-directory: src
