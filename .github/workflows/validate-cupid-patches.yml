@@ -119,6 +119,7 @@ jobs:
           patch --dry-run --batch --fuzz=0 -p1 -d "$KERNEL_DIR" < "$PATCH_DIR/002.5.10_or_lower_use_android_abi_padding_for_posix_mqueue.patch"
           patch --batch --fuzz=0 -p1 -d "$KERNEL_DIR" < "$PATCH_DIR/002.5.10_or_lower_use_android_abi_padding_for_posix_mqueue.patch"
 
+          CUPID_FIX_PATCH="$GITHUB_WORKSPACE/patches/0001-cupid-restore-subpage-dma-trace-hook.patch"
           test -s "$CUPID_FIX_PATCH"
           python3 - "$CUPID_FIX_PATCH" <<'PY'
           import pathlib, re, sys
