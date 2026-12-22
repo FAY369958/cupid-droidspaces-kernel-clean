@@ -69,19 +69,19 @@ jobs:
           grep -Fq 'git -C "$KERNEL_DIR" apply --check --whitespace=error "$CUPID_FIX_PATCH"' "$BUILD_WORKFLOW"
           grep -Fq '__tracepoint_android_vh_subpage_dma_contig_alloc' "$BUILD_WORKFLOW"
           test -s "$GITHUB_WORKSPACE/patches/0001-cupid-restore-subpage-dma-trace-hook.patch"
-          grep -Fq 'slot_select_lines = list(re.finditer' "$BUILD_WORKFLOW"
-          grep -Fq 'device_slot_lines = list(re.finditer' "$BUILD_WORKFLOW"
-          grep -Fq 's[:m.end()] + "\nSLOT_SELECT=active;' "$BUILD_WORKFLOW"
+          grep -Fq 'core_anchor = ". tools/ak3-core.sh;"' "$BUILD_WORKFLOW"
+          grep -Fq 's[:core_pos] + "SLOT_SELECT=active;' "$BUILD_WORKFLOW"
+          grep -Fq 'active-slot selection must precede AnyKernel3 setup' "$BUILD_WORKFLOW"
           python3 - <<'PY'
           import re
-          source = "IS_SLOT_DEVICE=1;\n#IS_SLOT_DEVICE=1;\n#IS_SLOT_DEVICE=1;\n"
-          matches = list(re.finditer(r"(?m)^IS_SLOT_DEVICE=1;[ \t]*$", source))
-          assert len(matches) == 1, "commented examples must not count as active config"
-          m = matches[0]
-          source = source[:m.end()] + "\nSLOT_SELECT=active; # active slot\n" + source[m.end():]
-          assert "IS_SLOT_DEVICE=1;\nSLOT_SELECT=active;" in source
-          assert "\\\nSLOT_SELECT=active;" not in source
-          print("ANYKERNEL_ACTIVE_SLOT_REAL_NEWLINE_FIXTURE=PASS")
+          source = "#SLOT_SELECT=example;\\n. tools/ak3-core.sh;\\nIS_SLOT_DEVICE=1;\\n"
+          anchor = ". tools/ak3-core.sh;"
+          source = re.sub(r"(?m)^SLOT_SELECT=.*\\n", "", source)
+          pos = source.index(anchor)
+          source = source[:pos] + "SLOT_SELECT=active; # current active slot\\n" + source[pos:]
+          assert source.index("SLOT_SELECT=active;") < source.index(anchor)
+          assert source.count("SLOT_SELECT=active;") == 1
+          print("ANYKERNEL_ACTIVE_SLOT_PRE_CORE_FIXTURE=PASS")
           PY
           ! grep -Fq 's.count(slot_anchor)' "$BUILD_WORKFLOW"
           echo "ANYKERNEL_ACTIVE_SLOT_COMMENT_SAFE_MATCH=PASS"
