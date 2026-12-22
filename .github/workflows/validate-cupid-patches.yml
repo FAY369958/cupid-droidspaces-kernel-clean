@@ -1,5 +1,5 @@
 name: Validate cupid Droidspaces source patches (no build)
-# This workflow syncs source and checks patch applicability; it never compiles or packages a kernel.
+# This workflow syncs pinned source, applies and verifies patches; it never compiles or packages a kernel.
 
 on:
   workflow_dispatch:
@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   validate-source-patches:
-    name: Sync pinned source and dry-run patches only
+    name: Sync pinned source and apply/verify patches (no compilation)
     runs-on: ubuntu-22.04
     timeout-minutes: 120
     steps:
@@ -45,6 +45,9 @@ jobs:
           cd "$GITHUB_WORKSPACE/src"
           repo init -u https://github.com/xiaomi-sm8450-kernel/manifest.git -b 7d9349bab4a9ab8b6a4e1eb226a60a46968c6cb7
           repo sync -c --no-clone-bundle --no-tags -j2
+          git -C kernel_platform/msm-kernel checkout 21035f5aafbbfd2f59b596e008d78b3f3c767709
+          test "$(git -C kernel_platform/msm-kernel rev-parse HEAD)" = "21035f5aafbbfd2f59b596e008d78b3f3c767709"
+          echo "PINNED_CUPID_MSM_KERNEL_REVISION=PASS"
           test "$(git -C kernel_platform/common rev-parse HEAD)" = "061410a787bbe35cea1e70c63daf597323f8cd2c"
           echo "PINNED_KERNEL_COMMON_REVISION=PASS"
 
