@@ -16,23 +16,41 @@ patch --batch --fuzz=0 -p1 -d "$KERNEL_DIR" < "$PATCH_DIR/001.GKI-below-6.12-fix
 patch --dry-run --batch --fuzz=0 -p1 -d "$KERNEL_DIR" < "$PATCH_DIR/002.5.10_or_lower_use_android_abi_padding_for_posix_mqueue.patch"
 patch --batch --fuzz=0 -p1 -d "$KERNEL_DIR" < "$PATCH_DIR/002.5.10_or_lower_use_android_abi_padding_for_posix_mqueue.patch"
 
-# Restore the Android 5.10 subpage-DMA vendor hook needed by
-# cupid mem-hooks; apply against the exact pinned source only.
+# Restore the Android 5.10 subpage-DMA vendor hook in BOTH kernel trees.
+# The GKI build first prepares common, then builds the cupid msm-kernel tree.
+# sanity_check_abi() requires the two ABI XML files to be byte-identical.
 CUPID_FIX_PATCH="$GITHUB_WORKSPACE/patches/0001-cupid-restore-subpage-dma-trace-hook.patch"
+MSM_KERNEL_DIR="$GITHUB_WORKSPACE/src/kernel_platform/msm-kernel"
 test -s "$CUPID_FIX_PATCH"
-if grep -q 'DECLARE_HOOK(android_vh_subpage_dma_contig_alloc' "$KERNEL_DIR/include/trace/hooks/mm.h"; then
-  echo "ERROR: subpage DMA hook already exists before patching" >&2
+test -d "$MSM_KERNEL_DIR"
+
+apply_cupid_subpage_dma_hook() {
+  local target="$1"
+  if grep -q 'DECLARE_HOOK(android_vh_subpage_dma_contig_alloc' "$target/include/trace/hooks/mm.h"; then
+    echo "ERROR: subpage DMA hook already exists before patching in $target" >&2
+    return 1
+  fi
+  git -C "$target" apply --check --whitespace=error "$CUPID_FIX_PATCH"
+  git -C "$target" apply --whitespace=error "$CUPID_FIX_PATCH"
+  grep -q 'DECLARE_HOOK(android_vh_subpage_dma_contig_alloc' "$target/include/trace/hooks/mm.h"
+  grep -q 'trace_android_vh_subpage_dma_contig_alloc' "$target/kernel/dma/contiguous.c"
+  grep -q 'EXPORT_TRACEPOINT_SYMBOL_GPL(android_vh_subpage_dma_contig_alloc)' "$target/drivers/android/vendor_hooks.c"
+  grep -qw '__tracepoint_android_vh_subpage_dma_contig_alloc' "$target/android/abi_gki_aarch64_qcom"
+  grep -q "__tracepoint_android_vh_subpage_dma_contig_alloc.*crc='0x63c884a5'" "$target/android/abi_gki_aarch64.xml"
+  grep -q "filepath='include/trace/hooks/mm.h' line='130'.*elf-symbol-id='__tracepoint_android_vh_subpage_dma_contig_alloc'" "$target/android/abi_gki_aarch64.xml"
+}
+
+apply_cupid_subpage_dma_hook "$KERNEL_DIR"
+apply_cupid_subpage_dma_hook "$MSM_KERNEL_DIR"
+
+# Fail early with a precise message instead of reaching the late build hook.
+if ! cmp -s "$MSM_KERNEL_DIR/android/abi_gki_aarch64.xml" "$KERNEL_DIR/android/abi_gki_aarch64.xml"; then
+  echo "ERROR: common and msm-kernel ABI XML files still differ after applying the identical Cupid hook patch." >&2
+  diff -u "$MSM_KERNEL_DIR/android/abi_gki_aarch64.xml" "$KERNEL_DIR/android/abi_gki_aarch64.xml" | head -n 80 || true
   exit 1
 fi
-git -C "$KERNEL_DIR" apply --check --whitespace=error "$CUPID_FIX_PATCH"
-git -C "$KERNEL_DIR" apply --whitespace=error "$CUPID_FIX_PATCH"
-grep -q 'DECLARE_HOOK(android_vh_subpage_dma_contig_alloc' "$KERNEL_DIR/include/trace/hooks/mm.h"
-grep -q 'trace_android_vh_subpage_dma_contig_alloc' "$KERNEL_DIR/kernel/dma/contiguous.c"
-grep -q 'EXPORT_TRACEPOINT_SYMBOL_GPL(android_vh_subpage_dma_contig_alloc)' "$KERNEL_DIR/drivers/android/vendor_hooks.c"
-grep -qw '__tracepoint_android_vh_subpage_dma_contig_alloc' "$KERNEL_DIR/android/abi_gki_aarch64_qcom"
-grep -q "__tracepoint_android_vh_subpage_dma_contig_alloc.*crc='0x63c884a5'" "$KERNEL_DIR/android/abi_gki_aarch64.xml"
-grep -q "filepath='include/trace/hooks/mm.h' line='130'.*elf-symbol-id='__tracepoint_android_vh_subpage_dma_contig_alloc'" "$KERNEL_DIR/android/abi_gki_aarch64.xml"
-echo "CUPID_SUBPAGE_DMA_HOOK_SOURCE_AND_ABI_PATCH=PASS"
+echo "CUPID_SUBPAGE_DMA_HOOK_BOTH_TREES=PASS"
+echo "CUPID_GKI_ABI_XML_SYNC=PASS"
 
 
 # Keep upstream gki_defconfig byte-for-byte intact: Xiaomi's
