@@ -22,7 +22,7 @@ The build workflow applies the two required Droidspaces GKI ABI patches for Linu
 
 The build also restores the Android 5.10 `android_vh_subpage_dma_contig_alloc` trace hook and keeps its declaration, call site, GPL export, Qualcomm GKI symbol allowlist, and ABI XML entry synchronized. This is needed by the existing cupid mem-hooks module; the build does not install that module.
 
-The workflow deliberately does **not** enable the documented ABI-breaking `CONFIG_CFS_BANDWIDTH` or `CONFIG_CGROUP_PIDS` options. It does not add wireless-monitor/injection features or KernelSU. It packages a kernel-only AnyKernel3 ZIP with a `cupid` device check and active-slot guards; it preserves the installed boot ramdisk, does not patch vbmeta, and does not install kernel modules. The installer streams a repacked boot image followed by zero padding to fill the 201326592-byte partition, verifies the full partition by readback, and attempts to restore the original image if verification fails. Packaging does not establish bootability.
+The workflow deliberately does **not** enable the documented ABI-breaking `CONFIG_CFS_BANDWIDTH` or `CONFIG_CGROUP_PIDS` options. It does not add wireless-monitor/injection features or KernelSU. It packages a kernel-only AnyKernel3 ZIP with a `cupid` device check and active-slot guards; it preserves the installed boot ramdisk, does not patch vbmeta, and does not install kernel modules. The installer prepares a full-size zero-padded image for the 201326592-byte partition, verifies the written partition by direct readback comparison, and attempts to restore the original image if verification fails. Packaging does not establish bootability.
 
 ## Build
 

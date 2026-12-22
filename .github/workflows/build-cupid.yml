@@ -259,7 +259,7 @@ jobs:
           p = pathlib.Path(sys.argv[1])
           s = p.read_text()
           old_decl = "  local varlist i kernel ramdisk fdt cmdline comp part0 part1 vndrname needskernelpatch nocompflag signfail pk8 cert avbtype;"
-          new_decl = "  local varlist i kernel ramdisk fdt cmdline comp part0 part1 vndrname needskernelpatch nocompflag signfail pk8 cert avbtype isro partsize imagesize originalsize writefail restorefail rofail currentro;"
+          new_decl = "  local varlist i kernel ramdisk fdt cmdline comp part0 part1 vndrname needskernelpatch nocompflag signfail pk8 cert avbtype isro partsize imagesize originalsize flashsize writefail restorefail rofail currentro;"
           if s.count(old_decl) != 1:
               raise SystemExit("ERROR: pinned AnyKernel3 flash_boot local declaration changed")
           s = s.replace(old_decl, new_decl, 1)
@@ -277,13 +277,17 @@ jobs:
               abort "Flashing image failed. Aborting...";
             fi;"""
           new_write = """  # Repacked boot images may be shorter than cupid boot_a/boot_b (201326592 bytes).
-            # Stream the image followed by zeros, matching AnyKernel3 padding without a large temp file.
+            # Build a full-size zero-padded image before touching the active partition.
             partsize=$(blockdev --getsize64 "$BLOCK" 2>/dev/null) || abort "Cannot read boot partition size."
             imagesize=$(wc -c < boot-new.img 2>/dev/null) || abort "Cannot read new boot image size."
             originalsize=$(wc -c < boot.img 2>/dev/null) || abort "Cannot read original boot image size."
             [ "$partsize" = "201326592" ] || abort "Unexpected cupid boot partition size; refusing to flash."
             [ "$originalsize" = "$partsize" ] || abort "Original boot backup does not match the partition size."
             [ "$imagesize" -gt 0 ] && [ "$imagesize" -le "$partsize" ] || abort "New boot image is empty or larger than the partition."
+            dd if=/dev/zero of="$AKHOME/boot-flash.img" bs=1048576 count=192 2>/dev/null || abort "Cannot prepare full-size boot image."
+            dd if=boot-new.img of="$AKHOME/boot-flash.img" bs=1048576 conv=notrunc 2>/dev/null || abort "Cannot copy repacked boot image."
+            flashsize=$(wc -c < "$AKHOME/boot-flash.img" 2>/dev/null) || abort "Cannot verify padded boot image size."
+            [ "$flashsize" = "$partsize" ] || abort "Padded boot image does not match the partition size."
             isro=$(blockdev --getro "$BLOCK" 2>/dev/null) || abort "Cannot read boot partition read-only state."
             case "$isro" in
               0|1) ;;
@@ -301,19 +305,19 @@ jobs:
               }
             fi
           
-            # Write exactly one full partition: new image followed by zero padding.
+            # Write and verify the exact full-size image; do not erase the target first.
             writefail=0
-            cat boot-new.img /dev/zero | dd of="$BLOCK" bs=1048576 count=192 2>/dev/null || writefail=1
+            dd if="$AKHOME/boot-flash.img" of="$BLOCK" bs=1048576 count=192 2>/dev/null || writefail=1
             sync || writefail=1
             if [ "$writefail" = "0" ]; then
-              cat boot-new.img /dev/zero | cmp -n "$partsize" - "$BLOCK" || writefail=1
+              cmp -s "$AKHOME/boot-flash.img" "$BLOCK" || writefail=1
             fi
           
             # If writing or readback fails, restore and verify the original active-slot image.
             restorefail=0
             if [ "$writefail" != "0" ]; then
               ui_print " " "New boot verification failed; restoring original boot..."
-              dd if=boot.img of="$BLOCK" bs=1048576 2>/dev/null || restorefail=1
+              dd if=boot.img of="$BLOCK" bs=1048576 count=192 2>/dev/null || restorefail=1
               sync || restorefail=1
               if [ "$restorefail" = "0" ]; then
                 cmp -s boot.img "$BLOCK" || restorefail=1
@@ -327,6 +331,7 @@ jobs:
             fi
             currentro=$(blockdev --getro "$BLOCK" 2>/dev/null) || rofail=1
             [ "$currentro" = "$isro" ] || rofail=1
+            rm -f "$AKHOME/boot-flash.img"
           
             if [ "$writefail" != "0" ]; then
               [ "$restorefail" = "0" ] && abort "New boot write/readback failed; original boot was restored." || abort "New boot write/readback and automatic restore both failed."
@@ -339,8 +344,9 @@ jobs:
           end = s.index("\n}\n\n# flash_generic", start)
           fn = s[start:end]
           for required in ("blockdev --getsize64", "blockdev --getro", "blockdev --setro",
-                           "cat boot-new.img /dev/zero | dd of=\\"$BLOCK\\" bs=1048576 count=192",
-                           "cmp -n \\"$partsize\\" - \\"$BLOCK\\"", "cmp -s boot.img", "201326592"):
+                           "dd if=/dev/zero of=\\"$AKHOME/boot-flash.img\\" bs=1048576 count=192",
+                           "dd if=boot-new.img of=\\"$AKHOME/boot-flash.img\\" bs=1048576 conv=notrunc",
+                           "cmp -s \\"$AKHOME/boot-flash.img\\" \\"$BLOCK\\"", "cmp -s boot.img", "201326592"):
               if required not in fn:
                   raise SystemExit("ERROR: hardened flash_boot missing " + required)
           if "dd if=/dev/zero of=$BLOCK" in fn or "flash_erase" in fn or "nandwrite" in fn or "cat boot-new.img /dev/zero > $BLOCK" in fn:
