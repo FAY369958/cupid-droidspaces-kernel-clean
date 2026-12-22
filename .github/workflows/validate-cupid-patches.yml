@@ -67,6 +67,18 @@ jobs:
           grep -Fq 'PATCH_VBMETA_FLAG=0;' "$BUILD_WORKFLOW"
           grep -Fq 'slot_select_lines = list(re.finditer' "$BUILD_WORKFLOW"
           grep -Fq 'device_slot_lines = list(re.finditer' "$BUILD_WORKFLOW"
+          grep -Fq 's[:m.end()] + "\\nSLOT_SELECT=active;' "$BUILD_WORKFLOW"
+          python3 - <<'PY'
+          import re
+          source = "IS_SLOT_DEVICE=1;\\n#IS_SLOT_DEVICE=1;\\n#IS_SLOT_DEVICE=1;\\n"
+          matches = list(re.finditer(r"(?m)^IS_SLOT_DEVICE=1;[ \\t]*$", source))
+          assert len(matches) == 1, "commented examples must not count as active config"
+          m = matches[0]
+          source = source[:m.end()] + "\\nSLOT_SELECT=active; # active slot\\n" + source[m.end():]
+          assert "IS_SLOT_DEVICE=1;\\nSLOT_SELECT=active;" in source
+          assert "\\\\nSLOT_SELECT=active;" not in source
+          print("ANYKERNEL_ACTIVE_SLOT_REAL_NEWLINE_FIXTURE=PASS")
+          PY
           ! grep -Fq 's.count(slot_anchor)' "$BUILD_WORKFLOW"
           echo "ANYKERNEL_ACTIVE_SLOT_COMMENT_SAFE_MATCH=PASS"
           grep -Fq 'ANYKERNEL_SHELL_SYNTAX=PASS' "$BUILD_WORKFLOW"
