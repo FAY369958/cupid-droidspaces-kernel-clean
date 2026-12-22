@@ -49,20 +49,9 @@ jobs:
         run: |
           set -euo pipefail
           CANONICAL_BUILD_WORKFLOW="$GITHUB_WORKSPACE/.github/workflows/build-cupid.yml"
-          BUILD_WORKFLOW="$GITHUB_WORKSPACE/.github/workflows/build-cupid-dispatch.yml"
-          python3 - "$CANONICAL_BUILD_WORKFLOW" "$BUILD_WORKFLOW" <<'PY'
-          import pathlib, sys
-          canonical = pathlib.Path(sys.argv[1]).read_text()
-          manual = pathlib.Path(sys.argv[2]).read_text()
-          expected = canonical.replace(
-              "name: Build cupid Droidspaces kernel + AnyKernel3 ZIP",
-              "name: Build cupid kernel - manual dispatch",
-              1,
-          )
-          if expected == canonical or manual != expected:
-              raise SystemExit("ERROR: manual dispatch workflow has drifted from the hardened canonical build")
-          print("MANUAL_DISPATCH_WORKFLOW_SYNC=PASS")
-          PY
+          BUILD_WORKFLOW="$CANONICAL_BUILD_WORKFLOW"
+          grep -Fq 'name: Build cupid kernel - manual dispatch' "$BUILD_WORKFLOW"
+          echo "SINGLE_MANUAL_BUILD_ENTRYPOINT=PASS"
           SCRIPT="$GITHUB_WORKSPACE/src/kernel_platform/script/build.sh"
           KERNEL_BUILD="$GITHUB_WORKSPACE/src/kernel_platform/build/build.sh"
           MSM_GKI_CONFIG="$GITHUB_WORKSPACE/src/kernel_platform/msm-kernel/build.config.msm.gki"
