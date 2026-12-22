@@ -74,11 +74,11 @@ jobs:
           grep -Fq 'active-slot selection must precede AnyKernel3 setup' "$BUILD_WORKFLOW"
           python3 - <<'PY'
           import re
-          source = "#SLOT_SELECT=example;\\n. tools/ak3-core.sh;\\nIS_SLOT_DEVICE=1;\\n"
+          source = "#SLOT_SELECT=example;\n. tools/ak3-core.sh;\nIS_SLOT_DEVICE=1;\n"
           anchor = ". tools/ak3-core.sh;"
-          source = re.sub(r"(?m)^SLOT_SELECT=.*\\n", "", source)
+          source = re.sub(r"(?m)^SLOT_SELECT=.*\n", "", source)
           pos = source.index(anchor)
-          source = source[:pos] + "SLOT_SELECT=active; # current active slot\\n" + source[pos:]
+          source = source[:pos] + "SLOT_SELECT=active; # current active slot\n" + source[pos:]
           assert source.index("SLOT_SELECT=active;") < source.index(anchor)
           assert source.count("SLOT_SELECT=active;") == 1
           print("ANYKERNEL_ACTIVE_SLOT_PRE_CORE_FIXTURE=PASS")
