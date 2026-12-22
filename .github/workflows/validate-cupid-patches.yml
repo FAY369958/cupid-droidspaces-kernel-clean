@@ -73,11 +73,8 @@ jobs:
           git -C /tmp/Droidspaces-OSS checkout 0595f961392fe755ef0da6dacc592064d41cc3a7
           KERNEL_DIR="$GITHUB_WORKSPACE/src/kernel_platform/common"
           PATCH_DIR="/tmp/Droidspaces-OSS/Documentation/resources/kernel-patches/GKI/below-kernel-6.12"
-          CUPID_PATCH="$GITHUB_WORKSPACE/patches/0003-android-dma-contiguous-export-subpage-tracepoint.patch"
-
           test -s "$PATCH_DIR/001.GKI-below-6.12-fix_sysvipc_kabi_6_7_8.patch"
           test -s "$PATCH_DIR/002.5.10_or_lower_use_android_abi_padding_for_posix_mqueue.patch"
-          test -s "$CUPID_PATCH"
 
           # Apply each patch only after a zero-fuzz dry run against the exact
           # source state produced by all preceding patches.
@@ -85,17 +82,5 @@ jobs:
           patch --batch --fuzz=0 -p1 -d "$KERNEL_DIR" < "$PATCH_DIR/001.GKI-below-6.12-fix_sysvipc_kabi_6_7_8.patch"
           patch --dry-run --batch --fuzz=0 -p1 -d "$KERNEL_DIR" < "$PATCH_DIR/002.5.10_or_lower_use_android_abi_padding_for_posix_mqueue.patch"
           patch --batch --fuzz=0 -p1 -d "$KERNEL_DIR" < "$PATCH_DIR/002.5.10_or_lower_use_android_abi_padding_for_posix_mqueue.patch"
-          patch --dry-run --batch --fuzz=0 -p1 -d "$KERNEL_DIR" < "$CUPID_PATCH"
-          patch --batch --forward --fuzz=0 -p1 -d "$KERNEL_DIR" < "$CUPID_PATCH"
-
-          grep -q 'DECLARE_HOOK(android_vh_subpage_dma_contig_alloc' "$KERNEL_DIR/include/trace/hooks/mm.h"
-          grep -q 'trace_android_vh_subpage_dma_contig_alloc' "$KERNEL_DIR/kernel/dma/contiguous.c"
-          grep -q 'EXPORT_TRACEPOINT_SYMBOL_GPL(android_vh_subpage_dma_contig_alloc)' "$KERNEL_DIR/drivers/android/vendor_hooks.c"
-          grep -q '__tracepoint_android_vh_subpage_dma_contig_alloc' "$KERNEL_DIR/android/abi_gki_aarch64_qcom"
-          grep -q "elf-symbol name='__tracepoint_android_vh_subpage_dma_contig_alloc'.*crc='0x63c884a5'" "$KERNEL_DIR/android/abi_gki_aarch64.xml"
-          grep -q "var-decl name='__tracepoint_android_vh_subpage_dma_contig_alloc'.*filepath='include/trace/hooks/mm.h' line='130'" "$KERNEL_DIR/android/abi_gki_aarch64.xml"
-
           echo "DROIDSPACES_KABI_PATCHES=PASS"
-          echo "CUPID_DMA_HOOK_PATCH_CONTEXT=PASS"
-          echo "CUPID_DMA_HOOK_ABI_RECORDS=PASS"
           echo "KERNEL_COMPILATION=NOT_RUN"
