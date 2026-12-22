@@ -3,11 +3,6 @@ name: Validate cupid Droidspaces source patches (no build)
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - fix/cupid-subpage-dma-tracepoint
-    paths:
-      - patches/0003-android-dma-contiguous-export-subpage-tracepoint.patch
 
 permissions:
   contents: read
