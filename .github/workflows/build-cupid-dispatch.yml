@@ -211,13 +211,19 @@ jobs:
           if write_line not in s:
               raise SystemExit("ERROR: pinned AnyKernel3 write_boot anchor changed")
           s = s.replace(write_line, "flash_boot; # kernel-only update; keep current ramdisk", 1)
-          slot_anchor = "IS_SLOT_DEVICE=1;\n"
-          if re.search(r"(?m)^SLOT_SELECT=", s):
-              s = re.sub(r"(?m)^SLOT_SELECT=.*$", "SLOT_SELECT=active;", s, count=1)
-          elif s.count(slot_anchor) == 1:
-              s = s.replace(slot_anchor, slot_anchor + "SLOT_SELECT=active; # always target the currently active slot\n", 1)
+          # Match active configuration lines only; commented examples must not count.
+          slot_select_lines = list(re.finditer(r"(?m)^SLOT_SELECT=.*$", s))
+          if len(slot_select_lines) > 1:
+              raise SystemExit("ERROR: multiple active SLOT_SELECT settings")
+          if slot_select_lines:
+              m = slot_select_lines[0]
+              s = s[:m.start()] + "SLOT_SELECT=active;" + s[m.end():]
           else:
-              raise SystemExit("ERROR: could not place active-slot selection before AnyKernel3 setup")
+              device_slot_lines = list(re.finditer(r"(?m)^IS_SLOT_DEVICE=1;[ \\t]*$", s))
+              if len(device_slot_lines) != 1:
+                  raise SystemExit("ERROR: expected exactly one active IS_SLOT_DEVICE=1 setting")
+              m = device_slot_lines[0]
+              s = s[:m.end()] + "\\nSLOT_SELECT=active; # always target the currently active slot" + s[m.end():]
           if s.index("SLOT_SELECT=active;") > s.index(". tools/ak3-core.sh;"):
               raise SystemExit("ERROR: active-slot selection must precede AnyKernel3 setup")
           if "split_boot;" not in s or "flash_boot;" not in s:
