@@ -8,6 +8,7 @@ on:
       - fix/cupid-subpage-dma-tracepoint
     paths:
       - .github/workflows/validate-cupid-patches.yml
+      - .github/workflows/build-cupid.yml
       - patches/0003-android-dma-contiguous-export-subpage-tracepoint.patch
 
 permissions:
@@ -50,6 +51,19 @@ jobs:
           echo "PINNED_CUPID_MSM_KERNEL_REVISION=PASS"
           test "$(git -C kernel_platform/common rev-parse HEAD)" = "061410a787bbe35cea1e70c63daf597323f8cd2c"
           echo "PINNED_KERNEL_COMMON_REVISION=PASS"
+
+      - name: Verify pinned build tooling and GKI configuration (static only)
+        run: |
+          set -euo pipefail
+          BUILD_WORKFLOW="$GITHUB_WORKSPACE/.github/workflows/build-cupid.yml"
+          grep -Fq 'git -C kernel_platform/build checkout 8488cc7b670607aa652310cf8eac6a92047b77f1' "$BUILD_WORKFLOW"
+          grep -Fq 'git -C kernel_platform/script checkout 0e02eb51742f88a14153c1193f47b3ec1f8172fa' "$BUILD_WORKFLOW"
+          grep -Fq 'CONFIG_LTO_CLANG_THIN' "$BUILD_WORKFLOW"
+          ! grep -Fq 'CONFIG_LTO_CLANG_FULL' "$BUILD_WORKFLOW"
+          grep -Fq 'CONFIG_ANDROID_VENDOR_HOOKS' "$BUILD_WORKFLOW"
+          grep -Fq 'bash ./build.sh cupid' "$BUILD_WORKFLOW"
+          echo "PINNED_BUILD_TOOLING_AND_THIN_LTO_CHECK=PASS"
+          echo "KERNEL_COMPILATION=NOT_RUN"
 
       - name: Apply and verify Droidspaces and Cupid patches (no compilation)
         run: |
