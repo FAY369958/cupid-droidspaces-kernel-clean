@@ -223,7 +223,7 @@ jobs:
               if len(device_slot_lines) != 1:
                   raise SystemExit("ERROR: expected exactly one active IS_SLOT_DEVICE=1 setting")
               m = device_slot_lines[0]
-              s = s[:m.end()] + "\\nSLOT_SELECT=active; # always target the currently active slot" + s[m.end():]
+              s = s[:m.end()] + "\nSLOT_SELECT=active; # always target the currently active slot" + s[m.end():]
           if s.index("SLOT_SELECT=active;") > s.index(". tools/ak3-core.sh;"):
               raise SystemExit("ERROR: active-slot selection must precede AnyKernel3 setup")
           if "split_boot;" not in s or "flash_boot;" not in s:
