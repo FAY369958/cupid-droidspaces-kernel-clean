@@ -228,20 +228,19 @@ jobs:
           if write_line not in s:
               raise SystemExit("ERROR: pinned AnyKernel3 write_boot anchor changed")
           s = s.replace(write_line, "flash_boot; # kernel-only update; keep current ramdisk", 1)
-          # Match active configuration lines only; commented examples must not count.
+          # AnyKernel3 resolves SLOT during ak3-core initialization. Set the
+          # selector immediately before sourcing the core, not after the
+          # IS_SLOT_DEVICE config line (which is below the source anchor).
           slot_select_lines = list(re.finditer(r"(?m)^SLOT_SELECT=.*$", s))
           if len(slot_select_lines) > 1:
               raise SystemExit("ERROR: multiple active SLOT_SELECT settings")
-          if slot_select_lines:
-              m = slot_select_lines[0]
-              s = s[:m.start()] + "SLOT_SELECT=active;" + s[m.end():]
-          else:
-              device_slot_lines = list(re.finditer(r"(?m)^IS_SLOT_DEVICE=1;[ \\t]*$", s))
-              if len(device_slot_lines) != 1:
-                  raise SystemExit("ERROR: expected exactly one active IS_SLOT_DEVICE=1 setting")
-              m = device_slot_lines[0]
-              s = s[:m.end()] + "\nSLOT_SELECT=active; # always target the currently active slot" + s[m.end():]
-          if s.index("SLOT_SELECT=active;") > s.index(". tools/ak3-core.sh;"):
+          core_anchor = ". tools/ak3-core.sh;"
+          if s.count(core_anchor) != 1:
+              raise SystemExit("ERROR: pinned AnyKernel3 core-source anchor changed")
+          s = re.sub(r"(?m)^SLOT_SELECT=.*\\n", "", s)
+          core_pos = s.index(core_anchor)
+          s = s[:core_pos] + "SLOT_SELECT=active; # select current active slot before core setup\\n" + s[core_pos:]
+          if s.index("SLOT_SELECT=active;") > s.index(core_anchor):
               raise SystemExit("ERROR: active-slot selection must precede AnyKernel3 setup")
           if "split_boot;" not in s or "flash_boot;" not in s:
               raise SystemExit("ERROR: kernel-only AnyKernel3 flow verification failed")
