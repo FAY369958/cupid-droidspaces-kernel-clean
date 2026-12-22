@@ -1,13 +1,8 @@
 name: Validate cupid Droidspaces source patches (no build)
+# This workflow syncs pinned source, applies and verifies patches; it never compiles or packages a kernel.
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - fix/cupid-subpage-dma-tracepoint
-    paths:
-      - .github/workflows/validate-cupid-patches.yml
-      - patches/0003-android-dma-contiguous-export-subpage-tracepoint.patch
 
 permissions:
   contents: read
@@ -18,7 +13,7 @@ concurrency:
 
 jobs:
   validate-source-patches:
-    name: Sync pinned source and dry-run patches only
+    name: Sync pinned source and apply/verify patches (no compilation)
     runs-on: ubuntu-22.04
     timeout-minutes: 120
     steps:
@@ -44,36 +39,71 @@ jobs:
           cd "$GITHUB_WORKSPACE/src"
           repo init -u https://github.com/xiaomi-sm8450-kernel/manifest.git -b 7d9349bab4a9ab8b6a4e1eb226a60a46968c6cb7
           repo sync -c --no-clone-bundle --no-tags -j2
+          git -C kernel_platform/msm-kernel checkout 21035f5aafbbfd2f59b596e008d78b3f3c767709
+          test "$(git -C kernel_platform/msm-kernel rev-parse HEAD)" = "21035f5aafbbfd2f59b596e008d78b3f3c767709"
+          echo "PINNED_CUPID_MSM_KERNEL_REVISION=PASS"
           test "$(git -C kernel_platform/common rev-parse HEAD)" = "061410a787bbe35cea1e70c63daf597323f8cd2c"
           echo "PINNED_KERNEL_COMMON_REVISION=PASS"
 
-      - name: Dry-run Droidspaces and Cupid patches (no compilation)
+      - name: Verify pinned build tooling and GKI configuration (static only)
+        run: |
+          set -euo pipefail
+          CANONICAL_BUILD_WORKFLOW="$GITHUB_WORKSPACE/.github/workflows/build-cupid.yml"
+          BUILD_WORKFLOW="$GITHUB_WORKSPACE/.github/workflows/build-cupid-dispatch.yml"
+          python3 - "$CANONICAL_BUILD_WORKFLOW" "$BUILD_WORKFLOW" <<'PY'
+          import pathlib, sys
+          canonical = pathlib.Path(sys.argv[1]).read_text()
+          manual = pathlib.Path(sys.argv[2]).read_text()
+          expected = canonical.replace(
+              "name: Build cupid Droidspaces kernel + AnyKernel3 ZIP",
+              "name: Build cupid kernel - manual dispatch",
+              1,
+          )
+          if expected == canonical or manual != expected:
+              raise SystemExit("ERROR: manual dispatch workflow has drifted from the hardened canonical build")
+          print("MANUAL_DISPATCH_WORKFLOW_SYNC=PASS")
+          PY
+          SCRIPT="$GITHUB_WORKSPACE/src/kernel_platform/script/build.sh"
+          KERNEL_BUILD="$GITHUB_WORKSPACE/src/kernel_platform/build/build.sh"
+          MSM_GKI_CONFIG="$GITHUB_WORKSPACE/src/kernel_platform/msm-kernel/build.config.msm.gki"
+          grep -Fq 'git -C kernel_platform/build checkout 8488cc7b670607aa652310cf8eac6a92047b77f1' "$BUILD_WORKFLOW"
+          grep -Fq 'git -C kernel_platform/script checkout 0e02eb51742f88a14153c1193f47b3ec1f8172fa' "$BUILD_WORKFLOW"
+          grep -Fq 'CONFIG_LTO_CLANG_THIN' "$BUILD_WORKFLOW"
+          ! grep -Fq 'CONFIG_LTO_CLANG_FULL' "$BUILD_WORKFLOW"
+          grep -Fq 'CONFIG_ANDROID_VENDOR_HOOKS' "$BUILD_WORKFLOW"
+          grep -Fq 'bash ./build.sh cupid' "$BUILD_WORKFLOW"
+          grep -Fq 'patch --dry-run --batch --fuzz=0' "$BUILD_WORKFLOW"
+          grep -Fq 'partsize=$(blockdev --getsize64 "$BLOCK" 2>/dev/null)' "$BUILD_WORKFLOW"
+          grep -Fq 'cmp -s boot-new.img "$AKHOME/boot-readback.img"' "$BUILD_WORKFLOW"
+          grep -Fq 'PATCH_VBMETA_FLAG=0;' "$BUILD_WORKFLOW"
+          grep -Fq 'slot_select_lines = list(re.finditer' "$BUILD_WORKFLOW"
+          grep -Fq 'device_slot_lines = list(re.finditer' "$BUILD_WORKFLOW"
+          ! grep -Fq 's.count(slot_anchor)' "$BUILD_WORKFLOW"
+          echo "ANYKERNEL_ACTIVE_SLOT_COMMENT_SAFE_MATCH=PASS"
+          grep -Fq 'ANYKERNEL_SHELL_SYNTAX=PASS' "$BUILD_WORKFLOW"
+          grep -Fq 'export LTO=thin' "$SCRIPT"
+          grep -Fq 'LTO_CLANG_THIN' "$KERNEL_BUILD"
+          grep -Fq 'GKI_OUT_DIR=${GKI_OUT_DIR:-${COMMON_OUT_DIR}/gki_kernel}' "$KERNEL_BUILD"
+          grep -Fq 'GKI_KERNEL_DIR=common' "$MSM_GKI_CONFIG"
+          test -f "$GITHUB_WORKSPACE/src/build.sh"
+          echo "PINNED_BUILD_TOOLING_THIN_LTO_AND_GKI_OUTPUT_CHECK=PASS"
+          echo "KERNEL_COMPILATION=NOT_RUN"
+
+      - name: Apply and verify Droidspaces and Cupid patches (no compilation)
         run: |
           set -euo pipefail
           git clone https://github.com/ravindu644/Droidspaces-OSS.git /tmp/Droidspaces-OSS
           git -C /tmp/Droidspaces-OSS checkout 0595f961392fe755ef0da6dacc592064d41cc3a7
           KERNEL_DIR="$GITHUB_WORKSPACE/src/kernel_platform/common"
           PATCH_DIR="/tmp/Droidspaces-OSS/Documentation/resources/kernel-patches/GKI/below-kernel-6.12"
-          CUPID_PATCH="$GITHUB_WORKSPACE/patches/0003-android-dma-contiguous-export-subpage-tracepoint.patch"
-
           test -s "$PATCH_DIR/001.GKI-below-6.12-fix_sysvipc_kabi_6_7_8.patch"
           test -s "$PATCH_DIR/002.5.10_or_lower_use_android_abi_padding_for_posix_mqueue.patch"
-          test -s "$CUPID_PATCH"
 
-          patch --dry-run --batch -p1 -d "$KERNEL_DIR" < "$PATCH_DIR/001.GKI-below-6.12-fix_sysvipc_kabi_6_7_8.patch"
-          patch --dry-run --batch -p1 -d "$KERNEL_DIR" < "$PATCH_DIR/002.5.10_or_lower_use_android_abi_padding_for_posix_mqueue.patch"
-          patch --batch -p1 -d "$KERNEL_DIR" < "$PATCH_DIR/001.GKI-below-6.12-fix_sysvipc_kabi_6_7_8.patch"
-          patch --batch -p1 -d "$KERNEL_DIR" < "$PATCH_DIR/002.5.10_or_lower_use_android_abi_padding_for_posix_mqueue.patch"
-          patch --dry-run --batch -p1 -d "$KERNEL_DIR" < "$CUPID_PATCH"
-
-          grep -q 'DECLARE_HOOK(android_vh_subpage_dma_contig_alloc' "$KERNEL_DIR/include/trace/hooks/mm.h"
-          grep -q 'trace_android_vh_subpage_dma_contig_alloc' "$KERNEL_DIR/kernel/dma/contiguous.c"
-          grep -q 'EXPORT_TRACEPOINT_SYMBOL_GPL(android_vh_subpage_dma_contig_alloc)' "$KERNEL_DIR/drivers/android/vendor_hooks.c"
-          grep -q '__tracepoint_android_vh_subpage_dma_contig_alloc' "$KERNEL_DIR/android/abi_gki_aarch64_qcom"
-          grep -q "elf-symbol name='__tracepoint_android_vh_subpage_dma_contig_alloc'.*crc='0x63c884a5'" "$KERNEL_DIR/android/abi_gki_aarch64.xml"
-          grep -q "var-decl name='__tracepoint_android_vh_subpage_dma_contig_alloc'.*filepath='include/trace/hooks/mm.h' line='130'" "$KERNEL_DIR/android/abi_gki_aarch64.xml"
-
+          # Apply each patch only after a zero-fuzz dry run against the exact
+          # source state produced by all preceding patches.
+          patch --dry-run --batch --fuzz=0 -p1 -d "$KERNEL_DIR" < "$PATCH_DIR/001.GKI-below-6.12-fix_sysvipc_kabi_6_7_8.patch"
+          patch --batch --fuzz=0 -p1 -d "$KERNEL_DIR" < "$PATCH_DIR/001.GKI-below-6.12-fix_sysvipc_kabi_6_7_8.patch"
+          patch --dry-run --batch --fuzz=0 -p1 -d "$KERNEL_DIR" < "$PATCH_DIR/002.5.10_or_lower_use_android_abi_padding_for_posix_mqueue.patch"
+          patch --batch --fuzz=0 -p1 -d "$KERNEL_DIR" < "$PATCH_DIR/002.5.10_or_lower_use_android_abi_padding_for_posix_mqueue.patch"
           echo "DROIDSPACES_KABI_PATCHES=PASS"
-          echo "CUPID_DMA_HOOK_PATCH_CONTEXT=PASS"
-          echo "CUPID_DMA_HOOK_ABI_RECORDS=PASS"
           echo "KERNEL_COMPILATION=NOT_RUN"
