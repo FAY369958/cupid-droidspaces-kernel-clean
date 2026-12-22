@@ -120,7 +120,7 @@ jobs:
           COMMON_IMAGE="$OUT/arch/arm64/boot/Image"
           DEVICE_IMAGE="$GITHUB_WORKSPACE/src/device/qcom/cupid-kernel/Image"
           test -s "$OUT/.config" || { echo "ERROR: final GKI .config missing"; exit 1; }
-          for key in CONFIG_KASAN_HW_TAGS CONFIG_LTO_CLANG_THIN CONFIG_CFI_CLANG; do
+          for key in CONFIG_KASAN_HW_TAGS CONFIG_LTO_CLANG_THIN CONFIG_CFI_CLANG CONFIG_ANDROID_VENDOR_HOOKS; do
             grep -qx "$key=y" "$OUT/.config" || { echo "ERROR: final config missing $key=y"; exit 1; }
           done
           for sym in __cfi_slowpath kasan_flag_enabled __tracepoint_android_vh_subpage_dma_contig_alloc; do
@@ -253,7 +253,7 @@ jobs:
               grep -E '^(CONFIG_(CFI|CFI_CLANG|CFI_PERMISSIVE|LTO_CLANG|LTO_CLANG_THIN|KASAN|KASAN_GENERIC|KASAN_HW_TAGS|KASAN_INLINE|KASAN_OUTLINE|KASAN_SW_TAGS|MODULES|TRIM_UNUSED_KSYMS|UNUSED_KSYMS_WHITELIST|DEBUG_INFO|NAMESPACES|SYSVIPC|POSIX_MQUEUE|IPC_NS|PID_NS|DEVTMPFS|NETFILTER_XT_MATCH_ADDRTYPE)=|# CONFIG_(CFI|CFI_CLANG|CFI_PERMISSIVE|LTO_CLANG|LTO_CLANG_THIN|KASAN|KASAN_GENERIC|KASAN_HW_TAGS|KASAN_INLINE|KASAN_OUTLINE|KASAN_SW_TAGS|TRIM_UNUSED_KSYMS|DEBUG_INFO) is not set)' "$OUT/.config" > "$GITHUB_WORKSPACE/artifact-summary/KERNEL-ABI-CONFIG.txt" || true
             fi
             {
-              for sym in __cfi_slowpath kasan_flag_enabled; do
+              for sym in __cfi_slowpath kasan_flag_enabled __tracepoint_android_vh_subpage_dma_contig_alloc; do
                 echo "===== $sym ====="
                 grep -w "$sym" "$OUT/Module.symvers" || echo "NOT PRESENT IN Module.symvers"
                 grep -w "$sym" "$OUT/abi_symbollist.raw" || echo "NOT PRESENT IN abi_symbollist.raw"
