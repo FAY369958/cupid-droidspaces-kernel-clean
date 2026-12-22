@@ -48,7 +48,7 @@ jobs:
           test "$(git -C kernel_platform/common rev-parse HEAD)" = "061410a787bbe35cea1e70c63daf597323f8cd2c"
           echo "PINNED_KERNEL_COMMON_REVISION=PASS"
 
-      - name: Dry-run Droidspaces and Cupid patches (no compilation)
+      - name: Apply and verify Droidspaces and Cupid patches (no compilation)
         run: |
           set -euo pipefail
           git clone https://github.com/ravindu644/Droidspaces-OSS.git /tmp/Droidspaces-OSS
@@ -66,6 +66,7 @@ jobs:
           patch --batch -p1 -d "$KERNEL_DIR" < "$PATCH_DIR/001.GKI-below-6.12-fix_sysvipc_kabi_6_7_8.patch"
           patch --batch -p1 -d "$KERNEL_DIR" < "$PATCH_DIR/002.5.10_or_lower_use_android_abi_padding_for_posix_mqueue.patch"
           patch --dry-run --batch -p1 -d "$KERNEL_DIR" < "$CUPID_PATCH"
+          patch --batch --forward -p1 -d "$KERNEL_DIR" < "$CUPID_PATCH"
 
           grep -q 'DECLARE_HOOK(android_vh_subpage_dma_contig_alloc' "$KERNEL_DIR/include/trace/hooks/mm.h"
           grep -q 'trace_android_vh_subpage_dma_contig_alloc' "$KERNEL_DIR/kernel/dma/contiguous.c"
