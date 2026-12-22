@@ -240,18 +240,18 @@ jobs:
               raise SystemExit("ERROR: pinned AnyKernel3 flash_boot local declaration changed")
           s = s.replace(old_decl, new_decl, 1)
           old_write = """  blockdev --setrw $BLOCK 2>/dev/null;
-          if [ -f "$BIN/flash_erase" -a -f "$BIN/nandwrite" ]; then
-            flash_erase $BLOCK 0 0;
-            nandwrite -p $BLOCK boot-new.img;
-          elif [ "$CUSTOMDD" ]; then
-            dd if=/dev/zero of=$BLOCK $CUSTOMDD 2>/dev/null;
-            dd if=boot-new.img of=$BLOCK $CUSTOMDD;
-          else
-            cat boot-new.img /dev/zero > $BLOCK 2>/dev/null || true;
-          fi;
-          if [ $? != 0 ]; then
-            abort "Flashing image failed. Aborting...";
-          fi;"""
+            if [ -f "$BIN/flash_erase" -a -f "$BIN/nandwrite" ]; then
+              flash_erase $BLOCK 0 0;
+              nandwrite -p $BLOCK boot-new.img;
+            elif [ "$CUSTOMDD" ]; then
+              dd if=/dev/zero of=$BLOCK $CUSTOMDD 2>/dev/null;
+              dd if=boot-new.img of=$BLOCK $CUSTOMDD;
+            else
+              cat boot-new.img /dev/zero > $BLOCK 2>/dev/null || true;
+            fi;
+            if [ $? != 0 ]; then
+              abort "Flashing image failed. Aborting...";
+            fi;"""
           new_write = """  # cupid boot_a/boot_b are 201326592-byte UFS partitions. Never erase first:
           # boot-new.img is a complete partition-sized image, including its AVB footer/padding.
           partsize=$(blockdev --getsize64 "$BLOCK" 2>/dev/null) || abort "Cannot read boot partition size."
@@ -336,11 +336,11 @@ jobs:
           import pathlib, sys
           ak, core = map(lambda x: pathlib.Path(x).read_text(), sys.argv[1:])
           assert "PATCH_VBMETA_FLAG=0;" in ak, "PATCH_VBMETA_FLAG must remain 0"
-          marker = '''      case $PATCH_VBMETA_FLAG in
-        auto|"") [ "$PATCHVBMETAFLAG" ] || export PATCHVBMETAFLAG=false;;
-        1) export PATCHVBMETAFLAG=true;;
-        *) export PATCHVBMETAFLAG=false;;
-      esac;'''
+          marker = '''case $PATCH_VBMETA_FLAG in
+      auto|"") [ "$PATCHVBMETAFLAG" ] || export PATCHVBMETAFLAG=false;;
+      1) export PATCHVBMETAFLAG=true;;
+      *) export PATCHVBMETAFLAG=false;;
+    esac;'''
           assert marker in core, "Pinned AnyKernel3 no longer maps PATCH_VBMETA_FLAG=0 to false"
           print("PATCH_VBMETA_FLAG_ZERO_MEANS_FALSE=PASS")
           PY
