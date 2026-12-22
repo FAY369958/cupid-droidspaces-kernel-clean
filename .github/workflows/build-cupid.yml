@@ -43,13 +43,7 @@ jobs:
           name: cupid-droidspaces-kernel-and-flash-zip
           path: |
             release/
-            src/device/qcom/cupid-kernel/
-            src/out/msm-kernel-cupid/gki_kernel/common/arch/arm64/boot/Image
-            src/out/msm-kernel-cupid/gki_kernel/common/arch/arm64/boot/Image.gz
-            src/out/msm-kernel-cupid/arch/arm64/boot/Image
-            src/out/msm-kernel-cupid/arch/arm64/boot/Image.gz
-            src/out/msm-kernel-cupid/arch/arm64/boot/dts/**/*.dtb
-            src/out/msm-kernel-cupid/arch/arm64/boot/dts/**/*.dtbo
             artifact-summary/
+            src/device/qcom/cupid-kernel/Image
           if-no-files-found: warn
           compression-level: 1
