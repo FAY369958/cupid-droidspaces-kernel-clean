@@ -119,7 +119,7 @@ jobs:
           grep -q 'trace_android_vh_subpage_dma_contig_alloc' "$KERNEL_DIR/kernel/dma/contiguous.c"
           grep -q 'EXPORT_TRACEPOINT_SYMBOL_GPL(android_vh_subpage_dma_contig_alloc)' "$KERNEL_DIR/drivers/android/vendor_hooks.c"
           grep -qw '__tracepoint_android_vh_subpage_dma_contig_alloc' "$KERNEL_DIR/android/abi_gki_aarch64_qcom"
-          grep -q "crc='0x63c884a5'.*__tracepoint_android_vh_subpage_dma_contig_alloc" "$KERNEL_DIR/android/abi_gki_aarch64.xml"
+          grep -q "__tracepoint_android_vh_subpage_dma_contig_alloc.*crc='0x63c884a5'" "$KERNEL_DIR/android/abi_gki_aarch64.xml"
           echo "CUPID_SUBPAGE_DMA_HOOK_PATCH_ZERO_FUZZ_AND_ABI=PASS"
           echo "DROIDSPACES_KABI_PATCHES=PASS"
           echo "KERNEL_COMPILATION=NOT_RUN"
