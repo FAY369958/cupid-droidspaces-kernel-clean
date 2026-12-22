@@ -57,6 +57,17 @@ jobs:
           patch --batch -p1 -d "$KERNEL_DIR" < "$PATCH_DIR/001.GKI-below-6.12-fix_sysvipc_kabi_6_7_8.patch"
           patch --batch -p1 -d "$KERNEL_DIR" < "$PATCH_DIR/002.5.10_or_lower_use_android_abi_padding_for_posix_mqueue.patch"
 
+          # Restore the Android 12 subpage DMA trace hook required by the
+          # existing cupid vendor mem-hooks module.
+          CUPID_HOOK_PATCH="$GITHUB_WORKSPACE/patches/0003-android-dma-contiguous-export-subpage-tracepoint.patch"
+          test -s "$CUPID_HOOK_PATCH"
+          patch --dry-run --batch -p1 -d "$KERNEL_DIR" < "$CUPID_HOOK_PATCH"
+          patch --batch -p1 -d "$KERNEL_DIR" < "$CUPID_HOOK_PATCH"
+          grep -q 'DECLARE_HOOK(android_vh_subpage_dma_contig_alloc' "$KERNEL_DIR/include/trace/hooks/mm.h"
+          grep -q 'EXPORT_TRACEPOINT_SYMBOL_GPL(android_vh_subpage_dma_contig_alloc)' "$KERNEL_DIR/drivers/android/vendor_hooks.c"
+          grep -q '__tracepoint_android_vh_subpage_dma_contig_alloc' "$KERNEL_DIR/android/abi_gki_aarch64_qcom"
+          echo "CUPID_SUBPAGE_DMA_HOOK_SOURCE_AND_ABI_PATCH=PASS"
+
           # Keep upstream gki_defconfig byte-for-byte intact: Xiaomi's
           # check_defconfig compares savedefconfig against this source file.
           # Apply Droidspaces-required options only after that check passes.
@@ -112,7 +123,7 @@ jobs:
           for key in CONFIG_KASAN_HW_TAGS CONFIG_LTO_CLANG_THIN CONFIG_CFI_CLANG; do
             grep -qx "$key=y" "$OUT/.config" || { echo "ERROR: final config missing $key=y"; exit 1; }
           done
-          for sym in __cfi_slowpath kasan_flag_enabled; do
+          for sym in __cfi_slowpath kasan_flag_enabled __tracepoint_android_vh_subpage_dma_contig_alloc; do
             grep -qw "$sym" "$OUT/Module.symvers" || { echo "ERROR: $sym missing from Module.symvers"; exit 1; }
             grep -qw "$sym" "$OUT/abi_symbollist.raw" || { echo "ERROR: $sym missing from ABI symbol list"; exit 1; }
           done
