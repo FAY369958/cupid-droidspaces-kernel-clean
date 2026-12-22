@@ -17,7 +17,7 @@ jobs:
     timeout-minutes: 360
     steps:
       - name: Checkout build configuration
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install host dependencies
         run: bash -e -o pipefail "$GITHUB_WORKSPACE/.github/scripts/01-install-host-dependencies.sh"
@@ -38,7 +38,7 @@ jobs:
         run: bash -e -o pipefail "$GITHUB_WORKSPACE/.github/scripts/07-collect-build-outputs.sh"
       - name: Upload kernel image and flashable ZIP
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: cupid-droidspaces-kernel-and-flash-zip
           path: |
