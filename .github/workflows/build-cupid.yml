@@ -237,9 +237,9 @@ jobs:
           core_anchor = ". tools/ak3-core.sh;"
           if s.count(core_anchor) != 1:
               raise SystemExit("ERROR: pinned AnyKernel3 core-source anchor changed")
-          s = re.sub(r"(?m)^SLOT_SELECT=.*\\n", "", s)
+          s = re.sub(r"(?m)^SLOT_SELECT=.*\n", "", s)
           core_pos = s.index(core_anchor)
-          s = s[:core_pos] + "SLOT_SELECT=active; # select current active slot before core setup\\n" + s[core_pos:]
+          s = s[:core_pos] + "SLOT_SELECT=active; # select current active slot before core setup\n" + s[core_pos:]
           if s.index("SLOT_SELECT=active;") > s.index(core_anchor):
               raise SystemExit("ERROR: active-slot selection must precede AnyKernel3 setup")
           if "split_boot;" not in s or "flash_boot;" not in s:
@@ -419,7 +419,7 @@ jobs:
             find "$GITHUB_WORKSPACE/src" -type f \
               \( -name 'Image' -o -name 'Image.gz' -o -name '*.dtb' -o -name '*.dtbo' \
                  -o -name '*.ko' -o -name 'boot.img' -o -name 'vendor_boot.img' \) \
-              -printf '%p %s bytes\\n' 2>/dev/null | head -500 || true
+              -printf '%p %s bytes\n' 2>/dev/null | head -500 || true
           } > "$GITHUB_WORKSPACE/artifact-summary/BUILD-OUTPUTS.txt"
           if [ -f "$GITHUB_WORKSPACE/build-cupid.log" ]; then cp "$GITHUB_WORKSPACE/build-cupid.log" "$GITHUB_WORKSPACE/artifact-summary/"; fi
 
