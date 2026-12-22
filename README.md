@@ -34,6 +34,12 @@ The build uses the public source manifest maintained at [xiaomi-sm8450-kernel/ma
 
 The upstream manifest documents missing/proprietary Xiaomi and Qualcomm components, including differences in the public touchscreen driver. A successful compile is not proof of bootability or full MIUI hardware functionality. Preserve stock boot/vendor_boot and test any resulting image only with a recovery path available.
 
+## Pinned inputs
+
+- Xiaomi SM8450 manifest: `7d9349bab4a9ab8b6a4e1eb226a60a46968c6cb7`
+- Droidspaces-OSS: `0595f961392fe755ef0da6dacc592064d41cc3a7`
+- AnyKernel3: `41f04bdb4ee30a44e429c2c1131d5e8bb32b15f1`
+
 ## License
 
 This repository contains build automation and documentation. Kernel source components retain their respective upstream licenses.
