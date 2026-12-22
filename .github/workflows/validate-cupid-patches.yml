@@ -56,13 +56,21 @@ jobs:
         run: |
           set -euo pipefail
           BUILD_WORKFLOW="$GITHUB_WORKSPACE/.github/workflows/build-cupid.yml"
+          SCRIPT="$GITHUB_WORKSPACE/src/kernel_platform/script/build.sh"
+          KERNEL_BUILD="$GITHUB_WORKSPACE/src/kernel_platform/build/build.sh"
+          MSM_GKI_CONFIG="$GITHUB_WORKSPACE/src/kernel_platform/msm-kernel/build.config.msm.gki"
           grep -Fq 'git -C kernel_platform/build checkout 8488cc7b670607aa652310cf8eac6a92047b77f1' "$BUILD_WORKFLOW"
           grep -Fq 'git -C kernel_platform/script checkout 0e02eb51742f88a14153c1193f47b3ec1f8172fa' "$BUILD_WORKFLOW"
           grep -Fq 'CONFIG_LTO_CLANG_THIN' "$BUILD_WORKFLOW"
           ! grep -Fq 'CONFIG_LTO_CLANG_FULL' "$BUILD_WORKFLOW"
           grep -Fq 'CONFIG_ANDROID_VENDOR_HOOKS' "$BUILD_WORKFLOW"
           grep -Fq 'bash ./build.sh cupid' "$BUILD_WORKFLOW"
-          echo "PINNED_BUILD_TOOLING_AND_THIN_LTO_CHECK=PASS"
+          grep -Fq 'export LTO=thin' "$SCRIPT"
+          grep -Fq 'LTO_CLANG_THIN' "$KERNEL_BUILD"
+          grep -Fq 'GKI_OUT_DIR=${GKI_OUT_DIR:-${COMMON_OUT_DIR}/gki_kernel}' "$KERNEL_BUILD"
+          grep -Fq 'GKI_KERNEL_DIR=common' "$MSM_GKI_CONFIG"
+          test -f "$GITHUB_WORKSPACE/src/build.sh"
+          echo "PINNED_BUILD_TOOLING_THIN_LTO_AND_GKI_OUTPUT_CHECK=PASS"
           echo "KERNEL_COMPILATION=NOT_RUN"
 
       - name: Apply and verify Droidspaces and Cupid patches (no compilation)
