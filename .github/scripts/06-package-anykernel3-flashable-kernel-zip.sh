@@ -202,3 +202,24 @@ import pathlib, sys
 ak, core = map(lambda x: pathlib.Path(x).read_text(), sys.argv[1:])
 assert "PATCH_VBMETA_FLAG=0;" in ak, "PATCH_VBMETA_FLAG must remain 0"
 marker = '''case $PATCH_VBMETA_FLAG in
+      auto|"") [ "$PATCHVBMETAFLAG" ] || export PATCHVBMETAFLAG=false;;
+      1) export PATCHVBMETAFLAG=true;;
+      *) export PATCHVBMETAFLAG=false;;
+    esac;'''
+assert marker in core, "Pinned AnyKernel3 no longer maps PATCH_VBMETA_FLAG=0 to false"
+print("PATCH_VBMETA_FLAG_ZERO_MEANS_FALSE=PASS")
+PY
+
+sh -n "$PKG/anykernel.sh"
+sh -n "$PKG/tools/ak3-core.sh"
+echo "ANYKERNEL_SHELL_SYNTAX=PASS"
+
+mkdir -p "$GITHUB_WORKSPACE/release"
+cd "$PKG"
+zip -qr9 "$GITHUB_WORKSPACE/release/cupid-droidspaces-android12-5.10-AnyKernel3.zip" . -x '.git/*' 'README.md' '*placeholder*'
+unzip -t "$GITHUB_WORKSPACE/release/cupid-droidspaces-android12-5.10-AnyKernel3.zip"
+unzip -l "$GITHUB_WORKSPACE/release/cupid-droidspaces-android12-5.10-AnyKernel3.zip" | grep -q 'anykernel.sh' || { echo "ERROR: AnyKernel3 installer missing from ZIP"; exit 1; }
+unzip -l "$GITHUB_WORKSPACE/release/cupid-droidspaces-android12-5.10-AnyKernel3.zip" | grep -q 'tools/ak3-core.sh' || { echo "ERROR: AnyKernel3 core missing from ZIP"; exit 1; }
+sha256sum "$GITHUB_WORKSPACE/release/cupid-droidspaces-android12-5.10-AnyKernel3.zip" > "$GITHUB_WORKSPACE/release/SHA256SUMS.txt"
+echo "Packaged kernel Image: $IMAGE"
+ls -lh "$GITHUB_WORKSPACE/release/"
