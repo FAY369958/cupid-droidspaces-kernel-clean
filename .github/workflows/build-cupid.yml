@@ -344,9 +344,9 @@ jobs:
           end = s.index("\n}\n\n# flash_generic", start)
           fn = s[start:end]
           for required in ("blockdev --getsize64", "blockdev --getro", "blockdev --setro",
-                           "dd if=/dev/zero of=\\"$AKHOME/boot-flash.img\\" bs=1048576 count=192",
-                           "dd if=boot-new.img of=\\"$AKHOME/boot-flash.img\\" bs=1048576 conv=notrunc",
-                           "cmp -s \\"$AKHOME/boot-flash.img\\" \\"$BLOCK\\"", "cmp -s boot.img", "201326592"):
+                           'dd if=/dev/zero of="$AKHOME/boot-flash.img" bs=1048576 count=192',
+                           'dd if=boot-new.img of="$AKHOME/boot-flash.img" bs=1048576 conv=notrunc',
+                           'cmp -s "$AKHOME/boot-flash.img" "$BLOCK"', "cmp -s boot.img", "201326592"):
               if required not in fn:
                   raise SystemExit("ERROR: hardened flash_boot missing " + required)
           if "dd if=/dev/zero of=$BLOCK" in fn or "flash_erase" in fn or "nandwrite" in fn or "cat boot-new.img /dev/zero > $BLOCK" in fn:

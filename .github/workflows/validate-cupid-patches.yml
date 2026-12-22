@@ -50,8 +50,32 @@ jobs:
           set -euo pipefail
           CANONICAL_BUILD_WORKFLOW="$GITHUB_WORKSPACE/.github/workflows/build-cupid.yml"
           BUILD_WORKFLOW="$CANONICAL_BUILD_WORKFLOW"
+          python3 - "$BUILD_WORKFLOW" <<'PY'
+          import pathlib, sys, textwrap
+          path = pathlib.Path(sys.argv[1])
+          lines = path.read_text().splitlines()
+          blocks = 0
+          i = 0
+          while i < len(lines):
+              if "python3 " in lines[i] and "<<'PY'" in lines[i]:
+                  end = i + 1
+                  while end < len(lines) and lines[end].strip() != "PY":
+                      end += 1
+                  if end >= len(lines):
+                      raise SystemExit(f"Unterminated Python heredoc at line {i + 1}")
+                  source = textwrap.dedent("\n".join(lines[i + 1:end]))
+                  compile(source, f"{path}:heredoc-{blocks + 1}", "exec")
+                  blocks += 1
+                  i = end + 1
+              else:
+                  i += 1
+          if blocks == 0:
+              raise SystemExit("No Python heredocs found in the Build workflow")
+          print(f"BUILD_WORKFLOW_PYTHON_HEREDOC_SYNTAX=PASS ({blocks} blocks)")
+          PY
           grep -Fq 'name: Build cupid Droidspaces kernel + AnyKernel3 ZIP' "$BUILD_WORKFLOW"
           grep -Fq 'workflow_dispatch:' "$BUILD_WORKFLOW"
+          ! grep -Fq '  push:' "$BUILD_WORKFLOW"
           test ! -e "$GITHUB_WORKSPACE/.github/workflows/cupid-kernel-build.yml"
           echo "SINGLE_MANUAL_BUILD_ENTRYPOINT=PASS"
           SCRIPT="$GITHUB_WORKSPACE/src/kernel_platform/script/build.sh"
