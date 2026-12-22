@@ -18,6 +18,8 @@ jobs:
     steps:
       - name: Checkout build configuration
         uses: actions/checkout@v7
+      - name: Validate build scripts before expensive work
+        run: bash -e -o pipefail "$GITHUB_WORKSPACE/.github/scripts/00-validate-build-scripts.sh"
 
       - name: Install host dependencies
         run: bash -e -o pipefail "$GITHUB_WORKSPACE/.github/scripts/01-install-host-dependencies.sh"
