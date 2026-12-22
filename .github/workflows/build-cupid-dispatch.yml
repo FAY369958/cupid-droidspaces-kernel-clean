@@ -7,7 +7,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: cupid-droidspaces-build
+  group: cupid-droidspaces-build-manual-dispatch
   cancel-in-progress: false
 
 jobs:
