@@ -48,7 +48,21 @@ jobs:
       - name: Verify pinned build tooling and GKI configuration (static only)
         run: |
           set -euo pipefail
-          BUILD_WORKFLOW="$GITHUB_WORKSPACE/.github/workflows/build-cupid.yml"
+          CANONICAL_BUILD_WORKFLOW="$GITHUB_WORKSPACE/.github/workflows/build-cupid.yml"
+          BUILD_WORKFLOW="$GITHUB_WORKSPACE/.github/workflows/build-cupid-dispatch.yml"
+          python3 - "$CANONICAL_BUILD_WORKFLOW" "$BUILD_WORKFLOW" <<'PY'
+          import pathlib, sys
+          canonical = pathlib.Path(sys.argv[1]).read_text()
+          manual = pathlib.Path(sys.argv[2]).read_text()
+          expected = canonical.replace(
+              "name: Build cupid Droidspaces kernel + AnyKernel3 ZIP",
+              "name: Build cupid kernel - manual dispatch",
+              1,
+          )
+          if expected == canonical or manual != expected:
+              raise SystemExit("ERROR: manual dispatch workflow has drifted from the hardened canonical build")
+          print("MANUAL_DISPATCH_WORKFLOW_SYNC=PASS")
+          PY
           SCRIPT="$GITHUB_WORKSPACE/src/kernel_platform/script/build.sh"
           KERNEL_BUILD="$GITHUB_WORKSPACE/src/kernel_platform/build/build.sh"
           MSM_GKI_CONFIG="$GITHUB_WORKSPACE/src/kernel_platform/msm-kernel/build.config.msm.gki"
@@ -58,6 +72,11 @@ jobs:
           ! grep -Fq 'CONFIG_LTO_CLANG_FULL' "$BUILD_WORKFLOW"
           grep -Fq 'CONFIG_ANDROID_VENDOR_HOOKS' "$BUILD_WORKFLOW"
           grep -Fq 'bash ./build.sh cupid' "$BUILD_WORKFLOW"
+          grep -Fq 'patch --dry-run --batch --fuzz=0' "$BUILD_WORKFLOW"
+          grep -Fq 'partsize=$(blockdev --getsize64 "$BLOCK" 2>/dev/null)' "$BUILD_WORKFLOW"
+          grep -Fq 'cmp -s boot-new.img "$AKHOME/boot-readback.img"' "$BUILD_WORKFLOW"
+          grep -Fq 'PATCH_VBMETA_FLAG=0;' "$BUILD_WORKFLOW"
+          grep -Fq 'ANYKERNEL_SHELL_SYNTAX=PASS' "$BUILD_WORKFLOW"
           grep -Fq 'export LTO=thin' "$SCRIPT"
           grep -Fq 'LTO_CLANG_THIN' "$KERNEL_BUILD"
           grep -Fq 'GKI_OUT_DIR=${GKI_OUT_DIR:-${COMMON_OUT_DIR}/gki_kernel}' "$KERNEL_BUILD"
