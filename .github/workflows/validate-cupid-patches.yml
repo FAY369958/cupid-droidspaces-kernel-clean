@@ -45,6 +45,12 @@ jobs:
           echo "PINNED_CUPID_MSM_KERNEL_REVISION=PASS"
           test "$(git -C kernel_platform/common rev-parse HEAD)" = "061410a787bbe35cea1e70c63daf597323f8cd2c"
           echo "PINNED_KERNEL_COMMON_REVISION=PASS"
+          git -C kernel_platform/build checkout 8488cc7b670607aa652310cf8eac6a92047b77f1
+          test "$(git -C kernel_platform/build rev-parse HEAD)" = "8488cc7b670607aa652310cf8eac6a92047b77f1"
+          echo "PINNED_KERNEL_BUILD_REVISION=PASS"
+          git -C kernel_platform/script checkout 0e02eb51742f88a14153c1193f47b3ec1f8172fa
+          test "$(git -C kernel_platform/script rev-parse HEAD)" = "0e02eb51742f88a14153c1193f47b3ec1f8172fa"
+          echo "PINNED_KERNEL_SCRIPT_REVISION=PASS"
 
       - name: Verify pinned build tooling and GKI configuration (static only)
         run: |
