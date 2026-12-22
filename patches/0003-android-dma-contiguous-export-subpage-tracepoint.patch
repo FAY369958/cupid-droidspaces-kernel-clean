@@ -3,21 +3,21 @@ Subject: [PATCH] ANDROID: dma-contiguous: export subpage allocation trace hook
 
 The cupid Android 12 vendor module set expects
 __tracepoint_android_vh_subpage_dma_contig_alloc. Restore the Android
-Common Kernel hook implementation and include the symbol in the Qualcomm
-GKI ABI allowlist so TRIM_UNUSED_KSYMS does not discard it.
+Common Kernel hook implementation and keep its Qualcomm GKI ABI symbol
+and XML declaration in sync.
 
 ---
  drivers/android/vendor_hooks.c       | 1 +
  include/trace/hooks/mm.h             | 4 ++++
- kernel/dma/contiguous.c              | 9 ++++++---
+ kernel/dma/contiguous.c              | 7 +++++--
  android/abi_gki_aarch64_qcom         | 1 +
- android/abi_gki_aarch64.xml          | 1 +
- 5 files changed, 13 insertions(+), 2 deletions(-)
+ android/abi_gki_aarch64.xml          | 2 ++
+ 5 files changed, 16 insertions(+), 2 deletions(-)
 
 diff --git a/include/trace/hooks/mm.h b/include/trace/hooks/mm.h
 --- a/include/trace/hooks/mm.h
 +++ b/include/trace/hooks/mm.h
-@@ -126,6 +126,10 @@ DECLARE_HOOK(android_vh_try_to_unmap_one,
+@@ -126,5 +126,9 @@ DECLARE_HOOK(android_vh_try_to_unmap_one,
  	TP_PROTO(struct vm_area_struct *vma, struct page *page, unsigned long addr, bool ret),
  	TP_ARGS(vma, page, addr, ret));
 +struct device;
@@ -70,7 +70,7 @@ diff --git a/drivers/android/vendor_hooks.c b/drivers/android/vendor_hooks.c
 diff --git a/android/abi_gki_aarch64_qcom b/android/abi_gki_aarch64_qcom
 --- a/android/abi_gki_aarch64_qcom
 +++ b/android/abi_gki_aarch64_qcom
-@@ -2700,6 +2700,7 @@
+@@ -2700,4 +2700,5 @@
    __tracepoint_android_vh_show_max_freq
    __tracepoint_android_vh_show_resume_epoch_val
    __tracepoint_android_vh_show_suspend_epoch_val
@@ -79,10 +79,14 @@ diff --git a/android/abi_gki_aarch64_qcom b/android/abi_gki_aarch64_qcom
 diff --git a/android/abi_gki_aarch64.xml b/android/abi_gki_aarch64.xml
 --- a/android/abi_gki_aarch64.xml
 +++ b/android/abi_gki_aarch64.xml
-@@ -5974,6 +5974,7 @@
+@@ -5974,3 +5974,4 @@
        <elf-symbol name='__tracepoint_android_vh_snd_compr_use_pause_in_drain' size='72' type='object-type' binding='global-binding' visibility='default-visibility' is-defined='yes' crc='0x9b89d106'/>
        <elf-symbol name='__tracepoint_android_vh_sound_usb_support_cpu_suspend' size='72' type='object-type' binding='global-binding' visibility='default-visibility' is-defined='yes' crc='0xdc96142a'/>
 +      <elf-symbol name='__tracepoint_android_vh_subpage_dma_contig_alloc' size='72' type='object-type' binding='global-binding' visibility='default-visibility' is-defined='yes' crc='0x63c884a5'/>
-       <elf-symbol name='__tracepoint_android_vh_sync_txn_recvd' size='72' type='object-type' binding='global-binding' visibility='default-visibility' is-defined='yes' crc='0xaa651215'/>
+       <elf-symbol name='__tracepoint_android_vh_sync_txn_recvd' size='72' type='object-type' binding='global-binding' visibility='default' is-defined='yes' crc='0xaa651215'/>
+@@ -117003,3 +117003,4 @@
+       <var-decl name='__tracepoint_android_vh_snd_soc_card_get_comp_chain' type-id='4ca0c298' mangled-name='__tracepoint_android_vh_snd_soc_card_get_comp_chain' visibility='default' filepath='include/trace/hooks/sound.h' line='18' column='1' elf-symbol-id='__tracepoint_android_vh_snd_soc_card_get_comp_chain'/>
+       <var-decl name='__tracepoint_android_vh_sound_usb_support_cpu_suspend' type-id='4ca0c298' mangled-name='__tracepoint_android_vh_sound_usb_support_cpu_suspend' visibility='default' filepath='include/trace/hooks/sound.h' line='12' column='1' elf-symbol-id='__tracepoint_android_vh_sound_usb_support_cpu_suspend'/>
++      <var-decl name='__tracepoint_android_vh_subpage_dma_contig_alloc' type-id='4ca0c298' mangled-name='__tracepoint_android_vh_subpage_dma_contig_alloc' visibility='default' filepath='include/trace/hooks/mm.h' line='130' column='1' elf-symbol-id='__tracepoint_android_vh_subpage_dma_contig_alloc'/>
 -- 
 2.43.0
