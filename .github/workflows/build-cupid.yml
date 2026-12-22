@@ -39,6 +39,10 @@ jobs:
           cd "$GITHUB_WORKSPACE/src"
           repo init -u https://github.com/xiaomi-sm8450-kernel/manifest.git -b 7d9349bab4a9ab8b6a4e1eb226a60a46968c6cb7
           repo sync -c --no-clone-bundle --no-tags -j2
+          test "$(git -C kernel_platform/common rev-parse HEAD)" = "061410a787bbe35cea1e70c63daf597323f8cd2c"
+          git -C kernel_platform/msm-kernel checkout 21035f5aafbbfd2f59b596e008d78b3f3c767709
+          test "$(git -C kernel_platform/msm-kernel rev-parse HEAD)" = "21035f5aafbbfd2f59b596e008d78b3f3c767709"
+          echo "PINNED_COMMON_AND_CUPID_MSM_KERNEL_REVISIONS=PASS"
 
       - name: Apply Droidspaces 5.10 kABI patches and config
         run: |
@@ -123,7 +127,7 @@ jobs:
           COMMON_IMAGE="$OUT/arch/arm64/boot/Image"
           DEVICE_IMAGE="$GITHUB_WORKSPACE/src/device/qcom/cupid-kernel/Image"
           test -s "$OUT/.config" || { echo "ERROR: final GKI .config missing"; exit 1; }
-          for key in CONFIG_KASAN_HW_TAGS CONFIG_LTO_CLANG_THIN CONFIG_CFI_CLANG CONFIG_ANDROID_VENDOR_HOOKS; do
+          for key in CONFIG_KASAN_HW_TAGS CONFIG_LTO_CLANG_FULL CONFIG_CFI_CLANG CONFIG_ANDROID_VENDOR_HOOKS; do
             grep -qx "$key=y" "$OUT/.config" || { echo "ERROR: final config missing $key=y"; exit 1; }
           done
           for sym in __cfi_slowpath kasan_flag_enabled __tracepoint_android_vh_subpage_dma_contig_alloc; do
