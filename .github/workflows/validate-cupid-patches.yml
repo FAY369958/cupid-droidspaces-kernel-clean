@@ -13,6 +13,7 @@ concurrency:
 
 jobs:
   validate-source-patches:
+    if: github.ref == 'refs/heads/main'
     name: Sync pinned source and apply/verify patches (no compilation)
     runs-on: ubuntu-22.04
     timeout-minutes: 120
@@ -75,10 +76,12 @@ jobs:
           PY
           grep -Fq 'name: Build cupid kernel - manual dispatch' "$BUILD_WORKFLOW"
           grep -Fq 'workflow_dispatch:' "$BUILD_WORKFLOW"
+          grep -Fq "if: github.ref == 'refs/heads/main'" "$BUILD_WORKFLOW"
           grep -Fq 'group: cupid-droidspaces-build-manual-dispatch' "$BUILD_WORKFLOW"
           ! grep -Fq '  push:' "$BUILD_WORKFLOW"
           test ! -e "$GITHUB_WORKSPACE/.github/workflows/cupid-kernel-build.yml"
           test ! -e "$GITHUB_WORKSPACE/.github/workflows/build-cupid.yml"
+          grep -Fq "if: github.ref == 'refs/heads/main'" "$GITHUB_WORKSPACE/.github/workflows/validate-cupid-patches.yml"
           echo "SINGLE_MANUAL_BUILD_ENTRYPOINT=PASS"
           SCRIPT="$GITHUB_WORKSPACE/src/kernel_platform/script/build.sh"
           KERNEL_BUILD="$GITHUB_WORKSPACE/src/kernel_platform/build/build.sh"

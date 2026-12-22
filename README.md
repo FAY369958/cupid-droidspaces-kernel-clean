@@ -26,7 +26,7 @@ The workflow deliberately does **not** enable the documented ABI-breaking `CONFI
 
 ## Build
 
-Open **Actions → Build cupid kernel - manual dispatch → Run workflow**. This is the only kernel Build workflow and uses the previously working manual-dispatch workflow path; the source-patch Validator is a separate no-build check. The workflow is manual-only; pushing commits does not start a build. It uploads the kernel build outputs as an Actions artifact and does not flash any device.
+Open **Actions → Build cupid kernel - manual dispatch → Run workflow**. This is the only kernel Build workflow and uses the previously working manual-dispatch workflow path; the source-patch Validator is a separate no-build check, also restricted to `main`. The workflow is manual-only and its job is restricted to `main`; selecting a backup or repair branch will not build. Pushing commits does not start a build. It uploads the kernel build outputs as an Actions artifact and does not flash any device.
 
 The build uses the public source manifest maintained at [xiaomi-sm8450-kernel/manifest](https://github.com/xiaomi-sm8450-kernel/manifest), branch `zeus-s-oss`, and Droidspaces' published [GKI kernel configuration guide](https://www.droidspaces.org/docs/kernel-configuration.html).
 
