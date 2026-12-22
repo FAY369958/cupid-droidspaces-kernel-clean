@@ -336,11 +336,11 @@ jobs:
           import pathlib, sys
           ak, core = map(lambda x: pathlib.Path(x).read_text(), sys.argv[1:])
           assert "PATCH_VBMETA_FLAG=0;" in ak, "PATCH_VBMETA_FLAG must remain 0"
-          marker = '''    case $PATCH_VBMETA_FLAG in
-                auto|"") [ "$PATCHVBMETAFLAG" ] || export PATCHVBMETAFLAG=false;;
-                1) export PATCHVBMETAFLAG=true;;
-                *) export PATCHVBMETAFLAG=false;;
-              esac;'''
+          marker = '''      case $PATCH_VBMETA_FLAG in
+        auto|"") [ "$PATCHVBMETAFLAG" ] || export PATCHVBMETAFLAG=false;;
+        1) export PATCHVBMETAFLAG=true;;
+        *) export PATCHVBMETAFLAG=false;;
+      esac;'''
           assert marker in core, "Pinned AnyKernel3 no longer maps PATCH_VBMETA_FLAG=0 to false"
           print("PATCH_VBMETA_FLAG_ZERO_MEANS_FALSE=PASS")
           PY
