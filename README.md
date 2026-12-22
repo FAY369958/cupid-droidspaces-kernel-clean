@@ -22,11 +22,11 @@ The build workflow applies the two required Droidspaces GKI ABI patches for Linu
 
 The build also restores the Android 5.10 `android_vh_subpage_dma_contig_alloc` trace hook and keeps its declaration, call site, GPL export, Qualcomm GKI symbol allowlist, and ABI XML entry synchronized. This is needed by the existing cupid mem-hooks module; the build does not install that module.
 
-The workflow deliberately does **not** enable the documented ABI-breaking `CONFIG_CFS_BANDWIDTH` or `CONFIG_CGROUP_PIDS` options. It does not add wireless-monitor/injection features or KernelSU. It packages a kernel-only AnyKernel3 ZIP with a `cupid` device check and active-slot guards; it preserves the installed boot ramdisk, does not patch vbmeta, and does not install kernel modules. Packaging does not establish bootability.
+The workflow deliberately does **not** enable the documented ABI-breaking `CONFIG_CFS_BANDWIDTH` or `CONFIG_CGROUP_PIDS` options. It does not add wireless-monitor/injection features or KernelSU. It packages a kernel-only AnyKernel3 ZIP with a `cupid` device check and active-slot guards; it preserves the installed boot ramdisk, does not patch vbmeta, and does not install kernel modules. The installer streams a repacked boot image followed by zero padding to fill the 201326592-byte partition, verifies the full partition by readback, and attempts to restore the original image if verification fails. Packaging does not establish bootability.
 
 ## Build
 
-Open **Actions → Build cupid kernel - manual dispatch → Run workflow**. The workflow is manual-only; pushing commits does not start a build. It uploads the kernel build outputs as an Actions artifact and does not flash any device.
+Open **Actions → Build cupid Droidspaces kernel + AnyKernel3 ZIP → Run workflow**. This is the only kernel Build workflow; the source-patch Validator is a separate no-build check. The workflow is manual-only; pushing commits does not start a build. It uploads the kernel build outputs as an Actions artifact and does not flash any device.
 
 The build uses the public source manifest maintained at [xiaomi-sm8450-kernel/manifest](https://github.com/xiaomi-sm8450-kernel/manifest), branch `zeus-s-oss`, and Droidspaces' published [GKI kernel configuration guide](https://www.droidspaces.org/docs/kernel-configuration.html).
 

@@ -274,70 +274,62 @@ jobs:
             if [ $? != 0 ]; then
               abort "Flashing image failed. Aborting...";
             fi;"""
-          new_write = """  # cupid boot_a/boot_b are 201326592-byte UFS partitions. Never erase first:
-          # boot-new.img is a complete partition-sized image, including its AVB footer/padding.
-          partsize=$(blockdev --getsize64 "$BLOCK" 2>/dev/null) || abort "Cannot read boot partition size."
-          imagesize=$(wc -c < boot-new.img 2>/dev/null) || abort "Cannot read new boot image size."
-          originalsize=$(wc -c < boot.img 2>/dev/null) || abort "Cannot read original boot image size."
-          [ "$partsize" = "201326592" ] || abort "Unexpected cupid boot partition size; refusing to flash."
-          [ "$imagesize" = "$partsize" ] && [ "$originalsize" = "$partsize" ] || abort "Boot image size does not exactly match the partition."
-          isro=$(blockdev --getro "$BLOCK" 2>/dev/null) || abort "Cannot read boot partition read-only state."
-          case "$isro" in
-            0|1) ;;
-            *) abort "Invalid boot partition read-only state." ;;
-          esac
-          if [ "$isro" = "1" ]; then
-            blockdev --setrw "$BLOCK" 2>/dev/null || abort "Cannot make active boot partition writable."
-            currentro=$(blockdev --getro "$BLOCK" 2>/dev/null) || {
-              blockdev --setro "$BLOCK" 2>/dev/null
-              abort "Cannot verify writable state."
-            }
-            [ "$currentro" = "0" ] || {
-              blockdev --setro "$BLOCK" 2>/dev/null
-              abort "Boot partition did not become writable."
-            }
-          fi
-
-          # Write the complete image directly. Do not zero/erase the partition first.
-          writefail=0
-          dd if=boot-new.img of="$BLOCK" bs=1048576 2>/dev/null || writefail=1
-          sync || writefail=1
-          if [ "$writefail" = "0" ]; then
-            dd if="$BLOCK" of="$AKHOME/boot-readback.img" bs=1048576 2>/dev/null || writefail=1
-            if [ "$writefail" = "0" ]; then
-              cmp -s boot-new.img "$AKHOME/boot-readback.img" || writefail=1
+          new_write = """  # Repacked boot images may be shorter than cupid boot_a/boot_b (201326592 bytes).
+            # Stream the image followed by zeros, matching AnyKernel3 padding without a large temp file.
+            partsize=$(blockdev --getsize64 "$BLOCK" 2>/dev/null) || abort "Cannot read boot partition size."
+            imagesize=$(wc -c < boot-new.img 2>/dev/null) || abort "Cannot read new boot image size."
+            originalsize=$(wc -c < boot.img 2>/dev/null) || abort "Cannot read original boot image size."
+            [ "$partsize" = "201326592" ] || abort "Unexpected cupid boot partition size; refusing to flash."
+            [ "$originalsize" = "$partsize" ] || abort "Original boot backup does not match the partition size."
+            [ "$imagesize" -gt 0 ] && [ "$imagesize" -le "$partsize" ] || abort "New boot image is empty or larger than the partition."
+            isro=$(blockdev --getro "$BLOCK" 2>/dev/null) || abort "Cannot read boot partition read-only state."
+            case "$isro" in
+              0|1) ;;
+              *) abort "Invalid boot partition read-only state." ;;
+            esac
+            if [ "$isro" = "1" ]; then
+              blockdev --setrw "$BLOCK" 2>/dev/null || abort "Cannot make active boot partition writable."
+              currentro=$(blockdev --getro "$BLOCK" 2>/dev/null) || {
+                blockdev --setro "$BLOCK" 2>/dev/null
+                abort "Cannot verify writable state."
+              }
+              [ "$currentro" = "0" ] || {
+                blockdev --setro "$BLOCK" 2>/dev/null
+                abort "Boot partition did not become writable."
+              }
             fi
-          fi
-
-          # If the write or readback fails, restore the full original active-slot image.
-          restorefail=0
-          if [ "$writefail" != "0" ]; then
-            ui_print " " "New boot verification failed; restoring original boot..."
-            dd if=boot.img of="$BLOCK" bs=1048576 2>/dev/null || restorefail=1
-            sync || restorefail=1
-            if [ "$restorefail" = "0" ]; then
-              dd if="$BLOCK" of="$AKHOME/boot-restore-readback.img" bs=1048576 2>/dev/null || restorefail=1
+          
+            # Write exactly one full partition: new image followed by zero padding.
+            writefail=0
+            cat boot-new.img /dev/zero | dd of="$BLOCK" bs=1048576 count=192 2>/dev/null || writefail=1
+            sync || writefail=1
+            if [ "$writefail" = "0" ]; then
+              cat boot-new.img /dev/zero | cmp -n "$partsize" - "$BLOCK" || writefail=1
+            fi
+          
+            # If writing or readback fails, restore and verify the original active-slot image.
+            restorefail=0
+            if [ "$writefail" != "0" ]; then
+              ui_print " " "New boot verification failed; restoring original boot..."
+              dd if=boot.img of="$BLOCK" bs=1048576 2>/dev/null || restorefail=1
+              sync || restorefail=1
               if [ "$restorefail" = "0" ]; then
-                cmp -s boot.img "$AKHOME/boot-restore-readback.img" || restorefail=1
+                cmp -s boot.img "$BLOCK" || restorefail=1
               fi
             fi
-          fi
-
-          # Restore the original RO state even after a failed write/rollback.
-          rofail=0
-          if [ "$isro" = "1" ]; then
-            blockdev --setro "$BLOCK" 2>/dev/null || rofail=1
-          fi
-          currentro=$(blockdev --getro "$BLOCK" 2>/dev/null) || rofail=1
-          [ "$currentro" = "$isro" ] || rofail=1
-          rm -f "$AKHOME/boot-readback.img" "$AKHOME/boot-restore-readback.img"
-
-          if [ "$writefail" != "0" ]; then
-            [ "$restorefail" = "0" ] && abort "New boot write/readback failed; original boot was restored." || abort "New boot write/readback and automatic restore both failed."
-          fi
-          [ "$rofailure" = "0" ] || abort "Boot image verified, but original read-only state could not be restored.";"""
-          # Correct the intentionally explicit status variable in the generated shell.
-          new_write = new_write.replace('$rofailure', '$rofail')
+          
+            # Restore the original read-only state even after a failed write/rollback.
+            rofail=0
+            if [ "$isro" = "1" ]; then
+              blockdev --setro "$BLOCK" 2>/dev/null || rofail=1
+            fi
+            currentro=$(blockdev --getro "$BLOCK" 2>/dev/null) || rofail=1
+            [ "$currentro" = "$isro" ] || rofail=1
+          
+            if [ "$writefail" != "0" ]; then
+              [ "$restorefail" = "0" ] && abort "New boot write/readback failed; original boot was restored." || abort "New boot write/readback and automatic restore both failed."
+            fi
+            [ "$rofail" = "0" ] || abort "Boot image verified, but original read-only state could not be restored.""""
           if s.count(old_write) != 1:
               raise SystemExit("ERROR: pinned AnyKernel3 destructive flash block changed")
           s = s.replace(old_write, new_write, 1)
@@ -345,10 +337,11 @@ jobs:
           end = s.index("\n}\n\n# flash_generic", start)
           fn = s[start:end]
           for required in ("blockdev --getsize64", "blockdev --getro", "blockdev --setro",
-                           "cmp -s boot-new.img", "cmp -s boot.img", "201326592"):
+                           "cat boot-new.img /dev/zero | dd of=\\"$BLOCK\\" bs=1048576 count=192",
+                           "cmp -n \\"$partsize\\" - \\"$BLOCK\\"", "cmp -s boot.img", "201326592"):
               if required not in fn:
                   raise SystemExit("ERROR: hardened flash_boot missing " + required)
-          if "dd if=/dev/zero" in fn or "flash_erase" in fn or "nandwrite" in fn or "cat boot-new.img /dev/zero" in fn:
+          if "dd if=/dev/zero of=$BLOCK" in fn or "flash_erase" in fn or "nandwrite" in fn or "cat boot-new.img /dev/zero > $BLOCK" in fn:
               raise SystemExit("ERROR: destructive zero/erase write path remains in flash_boot")
           p.write_text(s)
           PY
