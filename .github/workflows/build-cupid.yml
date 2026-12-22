@@ -64,8 +64,11 @@ jobs:
           patch --dry-run --batch -p1 -d "$KERNEL_DIR" < "$CUPID_HOOK_PATCH"
           patch --batch -p1 -d "$KERNEL_DIR" < "$CUPID_HOOK_PATCH"
           grep -q 'DECLARE_HOOK(android_vh_subpage_dma_contig_alloc' "$KERNEL_DIR/include/trace/hooks/mm.h"
+          grep -q 'trace_android_vh_subpage_dma_contig_alloc' "$KERNEL_DIR/kernel/dma/contiguous.c"
           grep -q 'EXPORT_TRACEPOINT_SYMBOL_GPL(android_vh_subpage_dma_contig_alloc)' "$KERNEL_DIR/drivers/android/vendor_hooks.c"
           grep -q '__tracepoint_android_vh_subpage_dma_contig_alloc' "$KERNEL_DIR/android/abi_gki_aarch64_qcom"
+          grep -q "elf-symbol name='__tracepoint_android_vh_subpage_dma_contig_alloc'.*crc='0x63c884a5'" "$KERNEL_DIR/android/abi_gki_aarch64.xml"
+          grep -q "var-decl name='__tracepoint_android_vh_subpage_dma_contig_alloc'.*filepath='include/trace/hooks/mm.h' line='130'" "$KERNEL_DIR/android/abi_gki_aarch64.xml"
           echo "CUPID_SUBPAGE_DMA_HOOK_SOURCE_AND_ABI_PATCH=PASS"
 
           # Keep upstream gki_defconfig byte-for-byte intact: Xiaomi's
