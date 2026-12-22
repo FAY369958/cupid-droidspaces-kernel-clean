@@ -20,11 +20,11 @@ The build workflow applies the two required Droidspaces GKI ABI patches for Linu
 - `CONFIG_DEVTMPFS=y`
 - `CONFIG_NETFILTER_XT_MATCH_ADDRTYPE=y`
 
-The workflow deliberately does **not** enable the documented ABI-breaking `CONFIG_CFS_BANDWIDTH` or `CONFIG_CGROUP_PIDS` options. It does not add wireless-monitor/injection features, KernelSU, or a flashable installer.
+The workflow deliberately does **not** enable the documented ABI-breaking `CONFIG_CFS_BANDWIDTH` or `CONFIG_CGROUP_PIDS` options. It does not add wireless-monitor/injection features or KernelSU. It packages a kernel-only AnyKernel3 ZIP with a `cupid` device check and active-slot guards; it preserves the installed boot ramdisk, does not patch vbmeta, and does not install kernel modules. Packaging does not establish bootability.
 
 ## Build
 
-Open **Actions → Build cupid Droidspaces kernel → Run workflow**. The workflow is manual-only; pushing commits does not start a build. It uploads the kernel build outputs as an Actions artifact and does not flash any device.
+Open **Actions → Build cupid kernel - manual dispatch → Run workflow**. The workflow is manual-only; pushing commits does not start a build. It uploads the kernel build outputs as an Actions artifact and does not flash any device.
 
 The build uses the public source manifest maintained at [xiaomi-sm8450-kernel/manifest](https://github.com/xiaomi-sm8450-kernel/manifest), branch `zeus-s-oss`, and Droidspaces' published [GKI kernel configuration guide](https://www.droidspaces.org/docs/kernel-configuration.html).
 
