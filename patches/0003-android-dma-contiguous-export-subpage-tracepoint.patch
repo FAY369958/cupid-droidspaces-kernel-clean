@@ -62,10 +62,10 @@ diff --git a/kernel/dma/contiguous.c b/kernel/dma/contiguous.c
 diff --git a/drivers/android/vendor_hooks.c b/drivers/android/vendor_hooks.c
 --- a/drivers/android/vendor_hooks.c
 +++ b/drivers/android/vendor_hooks.c
-@@ -400,3 +400,4 @@ EXPORT_TRACEPOINT_SYMBOL_GPL(android_vh_mem_cgroup_css_offline);
- EXPORT_TRACEPOINT_SYMBOL_GPL(android_vh_mem_cgroup_css_online);
- EXPORT_TRACEPOINT_SYMBOL_GPL(android_vh_mem_cgroup_free);
- EXPORT_TRACEPOINT_SYMBOL_GPL(android_vh_mem_cgroup_alloc);
+@@ -386,3 +386,4 @@
+ EXPORT_TRACEPOINT_SYMBOL_GPL(android_vh_kmalloc_slab);
+ EXPORT_TRACEPOINT_SYMBOL_GPL(android_vh_mmap_region);
+ EXPORT_TRACEPOINT_SYMBOL_GPL(android_vh_try_to_unmap_one);
 +EXPORT_TRACEPOINT_SYMBOL_GPL(android_vh_subpage_dma_contig_alloc);
 diff --git a/android/abi_gki_aarch64_qcom b/android/abi_gki_aarch64_qcom
 --- a/android/abi_gki_aarch64_qcom
