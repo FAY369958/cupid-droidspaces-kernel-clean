@@ -1,4 +1,4 @@
-name: Build cupid kernel - manual dispatch
+name: Build cupid Droidspaces kernel + AnyKernel3 ZIP
 
 on:
   workflow_dispatch:
