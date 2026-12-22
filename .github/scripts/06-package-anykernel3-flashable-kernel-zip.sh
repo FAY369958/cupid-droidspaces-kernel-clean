@@ -178,7 +178,7 @@ new_write = """  # Repacked boot images may be shorter than cupid boot_a/boot_b 
   if [ "$writefail" != "0" ]; then
     [ "$restorefail" = "0" ] && abort "New boot write/readback failed; original boot was restored." || abort "New boot write/readback and automatic restore both failed."
   fi
-  [ "$rofail" = "0" ] || abort "Boot image verified, but original read-only state could not be restored."""
+  [ "$rofail" = "0" ] || abort "Boot image verified, but original read-only state could not be restored.\""""
 if s.count(old_write) != 1:
     raise SystemExit("ERROR: pinned AnyKernel3 destructive flash block changed")
 s = s.replace(old_write, new_write, 1)
