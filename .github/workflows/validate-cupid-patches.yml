@@ -7,8 +7,6 @@ on:
     branches:
       - fix/cupid-subpage-dma-tracepoint
     paths:
-      - .github/workflows/validate-cupid-patches.yml
-      - .github/workflows/build-cupid.yml
       - patches/0003-android-dma-contiguous-export-subpage-tracepoint.patch
 
 permissions:
@@ -86,12 +84,14 @@ jobs:
           test -s "$PATCH_DIR/002.5.10_or_lower_use_android_abi_padding_for_posix_mqueue.patch"
           test -s "$CUPID_PATCH"
 
-          patch --dry-run --batch -p1 -d "$KERNEL_DIR" < "$PATCH_DIR/001.GKI-below-6.12-fix_sysvipc_kabi_6_7_8.patch"
-          patch --dry-run --batch -p1 -d "$KERNEL_DIR" < "$PATCH_DIR/002.5.10_or_lower_use_android_abi_padding_for_posix_mqueue.patch"
-          patch --batch -p1 -d "$KERNEL_DIR" < "$PATCH_DIR/001.GKI-below-6.12-fix_sysvipc_kabi_6_7_8.patch"
-          patch --batch -p1 -d "$KERNEL_DIR" < "$PATCH_DIR/002.5.10_or_lower_use_android_abi_padding_for_posix_mqueue.patch"
-          patch --dry-run --batch -p1 -d "$KERNEL_DIR" < "$CUPID_PATCH"
-          patch --batch --forward -p1 -d "$KERNEL_DIR" < "$CUPID_PATCH"
+          # Apply each patch only after a zero-fuzz dry run against the exact
+          # source state produced by all preceding patches.
+          patch --dry-run --batch --fuzz=0 -p1 -d "$KERNEL_DIR" < "$PATCH_DIR/001.GKI-below-6.12-fix_sysvipc_kabi_6_7_8.patch"
+          patch --batch --fuzz=0 -p1 -d "$KERNEL_DIR" < "$PATCH_DIR/001.GKI-below-6.12-fix_sysvipc_kabi_6_7_8.patch"
+          patch --dry-run --batch --fuzz=0 -p1 -d "$KERNEL_DIR" < "$PATCH_DIR/002.5.10_or_lower_use_android_abi_padding_for_posix_mqueue.patch"
+          patch --batch --fuzz=0 -p1 -d "$KERNEL_DIR" < "$PATCH_DIR/002.5.10_or_lower_use_android_abi_padding_for_posix_mqueue.patch"
+          patch --dry-run --batch --fuzz=0 -p1 -d "$KERNEL_DIR" < "$CUPID_PATCH"
+          patch --batch --forward --fuzz=0 -p1 -d "$KERNEL_DIR" < "$CUPID_PATCH"
 
           grep -q 'DECLARE_HOOK(android_vh_subpage_dma_contig_alloc' "$KERNEL_DIR/include/trace/hooks/mm.h"
           grep -q 'trace_android_vh_subpage_dma_contig_alloc' "$KERNEL_DIR/kernel/dma/contiguous.c"
