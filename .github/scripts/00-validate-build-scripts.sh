@@ -20,7 +20,7 @@ import sys
 path = pathlib.Path(sys.argv[1])
 source = path.read_text()
 blocks = re.findall(
-    r"(?m)^python3\\b[^\\n]*<<'PY'\\s*\\n(.*?)^PY\\s*$",
+    r"(?m)^python3\b[^\n]*<<'PY'\s*\n(.*?)^PY\s*$",
     source,
     re.S,
 )
