@@ -1,0 +1,79 @@
+name: Validate cupid Droidspaces source patches (no build)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - fix/cupid-subpage-dma-tracepoint
+    paths:
+      - .github/workflows/validate-cupid-patches.yml
+      - patches/0003-android-dma-contiguous-export-subpage-tracepoint.patch
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cupid-source-patch-validation
+  cancel-in-progress: false
+
+jobs:
+  validate-source-patches:
+    name: Sync pinned source and dry-run patches only
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+    steps:
+      - name: Checkout build configuration
+        uses: actions/checkout@v4
+
+      - name: Install source sync dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git git-lfs curl python3 patch
+
+      - name: Install repo launcher
+        run: |
+          mkdir -p "${HOME}/bin"
+          curl -fsSL https://storage.googleapis.com/git-repo-downloads/repo -o "${HOME}/bin/repo"
+          chmod a+rx "${HOME}/bin/repo"
+          echo "${HOME}/bin" >> "$GITHUB_PATH"
+
+      - name: Sync exact Xiaomi SM8450 source revision
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/src"
+          cd "$GITHUB_WORKSPACE/src"
+          repo init -u https://github.com/xiaomi-sm8450-kernel/manifest.git -b 7d9349bab4a9ab8b6a4e1eb226a60a46968c6cb7
+          repo sync -c --no-clone-bundle --no-tags -j2
+          test "$(git -C kernel_platform/common rev-parse HEAD)" = "061410a787bbe35cea1e70c63daf597323f8cd2c"
+          echo "PINNED_KERNEL_COMMON_REVISION=PASS"
+
+      - name: Dry-run Droidspaces and Cupid patches (no compilation)
+        run: |
+          set -euo pipefail
+          git clone https://github.com/ravindu644/Droidspaces-OSS.git /tmp/Droidspaces-OSS
+          git -C /tmp/Droidspaces-OSS checkout 0595f961392fe755ef0da6dacc592064d41cc3a7
+          KERNEL_DIR="$GITHUB_WORKSPACE/src/kernel_platform/common"
+          PATCH_DIR="/tmp/Droidspaces-OSS/Documentation/resources/kernel-patches/GKI/below-kernel-6.12"
+          CUPID_PATCH="$GITHUB_WORKSPACE/patches/0003-android-dma-contiguous-export-subpage-tracepoint.patch"
+
+          test -s "$PATCH_DIR/001.GKI-below-6.12-fix_sysvipc_kabi_6_7_8.patch"
+          test -s "$PATCH_DIR/002.5.10_or_lower_use_android_abi_padding_for_posix_mqueue.patch"
+          test -s "$CUPID_PATCH"
+
+          patch --dry-run --batch -p1 -d "$KERNEL_DIR" < "$PATCH_DIR/001.GKI-below-6.12-fix_sysvipc_kabi_6_7_8.patch"
+          patch --dry-run --batch -p1 -d "$KERNEL_DIR" < "$PATCH_DIR/002.5.10_or_lower_use_android_abi_padding_for_posix_mqueue.patch"
+          patch --batch -p1 -d "$KERNEL_DIR" < "$PATCH_DIR/001.GKI-below-6.12-fix_sysvipc_kabi_6_7_8.patch"
+          patch --batch -p1 -d "$KERNEL_DIR" < "$PATCH_DIR/002.5.10_or_lower_use_android_abi_padding_for_posix_mqueue.patch"
+          patch --dry-run --batch -p1 -d "$KERNEL_DIR" < "$CUPID_PATCH"
+
+          grep -q 'DECLARE_HOOK(android_vh_subpage_dma_contig_alloc' "$KERNEL_DIR/include/trace/hooks/mm.h"
+          grep -q 'trace_android_vh_subpage_dma_contig_alloc' "$KERNEL_DIR/kernel/dma/contiguous.c"
+          grep -q 'EXPORT_TRACEPOINT_SYMBOL_GPL(android_vh_subpage_dma_contig_alloc)' "$KERNEL_DIR/drivers/android/vendor_hooks.c"
+          grep -q '__tracepoint_android_vh_subpage_dma_contig_alloc' "$KERNEL_DIR/android/abi_gki_aarch64_qcom"
+          grep -q "elf-symbol name='__tracepoint_android_vh_subpage_dma_contig_alloc'.*crc='0x63c884a5'" "$KERNEL_DIR/android/abi_gki_aarch64.xml"
+          grep -q "var-decl name='__tracepoint_android_vh_subpage_dma_contig_alloc'.*filepath='include/trace/hooks/mm.h' line='130'" "$KERNEL_DIR/android/abi_gki_aarch64.xml"
+
+          echo "DROIDSPACES_KABI_PATCHES=PASS"
+          echo "CUPID_DMA_HOOK_PATCH_CONTEXT=PASS"
+          echo "CUPID_DMA_HOOK_ABI_RECORDS=PASS"
+          echo "KERNEL_COMPILATION=NOT_RUN"
