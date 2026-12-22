@@ -1,4 +1,5 @@
 name: Validate cupid Droidspaces source patches (no build)
+# This workflow syncs source and checks patch applicability; it never compiles or packages a kernel.
 
 on:
   workflow_dispatch:
