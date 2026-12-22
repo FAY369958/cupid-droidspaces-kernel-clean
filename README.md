@@ -26,7 +26,7 @@ The workflow deliberately does **not** enable the documented ABI-breaking `CONFI
 
 ## Build
 
-Open **Actions → Build cupid Droidspaces kernel + AnyKernel3 ZIP → Run workflow**. This is the only kernel Build workflow; the source-patch Validator is a separate no-build check. The workflow is manual-only; pushing commits does not start a build. It uploads the kernel build outputs as an Actions artifact and does not flash any device.
+Open **Actions → Build cupid kernel - manual dispatch → Run workflow**. This is the only kernel Build workflow and uses the previously working manual-dispatch workflow path; the source-patch Validator is a separate no-build check. The workflow is manual-only; pushing commits does not start a build. It uploads the kernel build outputs as an Actions artifact and does not flash any device.
 
 The build uses the public source manifest maintained at [xiaomi-sm8450-kernel/manifest](https://github.com/xiaomi-sm8450-kernel/manifest), branch `zeus-s-oss`, and Droidspaces' published [GKI kernel configuration guide](https://www.droidspaces.org/docs/kernel-configuration.html).
 
@@ -37,9 +37,12 @@ The upstream manifest documents missing/proprietary Xiaomi and Qualcomm componen
 ## Pinned inputs
 
 - Xiaomi SM8450 manifest: `7d9349bab4a9ab8b6a4e1eb226a60a46968c6cb7`
+- `kernel_platform/common`: `061410a787bbe35cea1e70c63daf597323f8cd2c`
+- `kernel_platform/msm-kernel`: `21035f5aafbbfd2f59b596e008d78b3f3c767709`
+- `kernel_platform/build`: `8488cc7b670607aa652310cf8eac6a92047b77f1`
+- `kernel_platform/script`: `0e02eb51742f88a14153c1193f47b3ec1f8172fa`
 - Droidspaces-OSS: `0595f961392fe755ef0da6dacc592064d41cc3a7`
 - AnyKernel3: `41f04bdb4ee30a44e429c2c1131d5e8bb32b15f1`
-
 ## License
 
 This repository contains build automation and documentation. Kernel source components retain their respective upstream licenses.

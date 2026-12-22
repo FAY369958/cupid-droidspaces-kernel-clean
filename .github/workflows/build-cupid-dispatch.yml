@@ -1,4 +1,4 @@
-name: Build cupid Droidspaces kernel + AnyKernel3 ZIP
+name: Build cupid kernel - manual dispatch
 
 on:
   workflow_dispatch:
@@ -7,7 +7,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: cupid-droidspaces-build
+  group: cupid-droidspaces-build-manual-dispatch
   cancel-in-progress: false
 
 jobs:

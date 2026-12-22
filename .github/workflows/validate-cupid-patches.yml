@@ -48,7 +48,7 @@ jobs:
       - name: Verify pinned build tooling and GKI configuration (static only)
         run: |
           set -euo pipefail
-          CANONICAL_BUILD_WORKFLOW="$GITHUB_WORKSPACE/.github/workflows/build-cupid.yml"
+          CANONICAL_BUILD_WORKFLOW="$GITHUB_WORKSPACE/.github/workflows/build-cupid-dispatch.yml"
           BUILD_WORKFLOW="$CANONICAL_BUILD_WORKFLOW"
           python3 - "$BUILD_WORKFLOW" <<'PY'
           import pathlib, sys, textwrap
@@ -73,10 +73,12 @@ jobs:
               raise SystemExit("No Python heredocs found in the Build workflow")
           print(f"BUILD_WORKFLOW_PYTHON_HEREDOC_SYNTAX=PASS ({blocks} blocks)")
           PY
-          grep -Fq 'name: Build cupid Droidspaces kernel + AnyKernel3 ZIP' "$BUILD_WORKFLOW"
+          grep -Fq 'name: Build cupid kernel - manual dispatch' "$BUILD_WORKFLOW"
           grep -Fq 'workflow_dispatch:' "$BUILD_WORKFLOW"
+          grep -Fq 'group: cupid-droidspaces-build-manual-dispatch' "$BUILD_WORKFLOW"
           ! grep -Fq '  push:' "$BUILD_WORKFLOW"
           test ! -e "$GITHUB_WORKSPACE/.github/workflows/cupid-kernel-build.yml"
+          test ! -e "$GITHUB_WORKSPACE/.github/workflows/build-cupid.yml"
           echo "SINGLE_MANUAL_BUILD_ENTRYPOINT=PASS"
           SCRIPT="$GITHUB_WORKSPACE/src/kernel_platform/script/build.sh"
           KERNEL_BUILD="$GITHUB_WORKSPACE/src/kernel_platform/build/build.sh"
