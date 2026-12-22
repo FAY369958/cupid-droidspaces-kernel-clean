@@ -67,6 +67,23 @@ jobs:
           patch --dry-run --batch --fuzz=0 -p1 -d "$KERNEL_DIR" < "$PATCH_DIR/002.5.10_or_lower_use_android_abi_padding_for_posix_mqueue.patch"
           patch --batch --fuzz=0 -p1 -d "$KERNEL_DIR" < "$PATCH_DIR/002.5.10_or_lower_use_android_abi_padding_for_posix_mqueue.patch"
 
+          # Restore the Android 5.10 subpage-DMA vendor hook needed by
+          # cupid mem-hooks; apply against the exact pinned source only.
+          CUPID_FIX_PATCH="$GITHUB_WORKSPACE/patches/0001-cupid-restore-subpage-dma-trace-hook.patch"
+          test -s "$CUPID_FIX_PATCH"
+          if grep -q 'DECLARE_HOOK(android_vh_subpage_dma_contig_alloc' "$KERNEL_DIR/include/trace/hooks/mm.h"; then
+            echo "ERROR: subpage DMA hook already exists before patching" >&2
+            exit 1
+          fi
+          git -C "$KERNEL_DIR" apply --check --whitespace=error "$CUPID_FIX_PATCH"
+          git -C "$KERNEL_DIR" apply --whitespace=error "$CUPID_FIX_PATCH"
+          grep -q 'DECLARE_HOOK(android_vh_subpage_dma_contig_alloc' "$KERNEL_DIR/include/trace/hooks/mm.h"
+          grep -q 'trace_android_vh_subpage_dma_contig_alloc' "$KERNEL_DIR/kernel/dma/contiguous.c"
+          grep -q 'EXPORT_TRACEPOINT_SYMBOL_GPL(android_vh_subpage_dma_contig_alloc)' "$KERNEL_DIR/drivers/android/vendor_hooks.c"
+          grep -qw '__tracepoint_android_vh_subpage_dma_contig_alloc' "$KERNEL_DIR/android/abi_gki_aarch64_qcom"
+          grep -q "crc='0x63c884a5'.*__tracepoint_android_vh_subpage_dma_contig_alloc" "$KERNEL_DIR/android/abi_gki_aarch64.xml"
+          echo "CUPID_SUBPAGE_DMA_HOOK_SOURCE_AND_ABI_PATCH=PASS"
+
 
           # Keep upstream gki_defconfig byte-for-byte intact: Xiaomi's
           # check_defconfig compares savedefconfig against this source file.
@@ -125,7 +142,7 @@ jobs:
           done
           KMI_SYMBOLS="$GITHUB_WORKSPACE/src/kernel_platform/msm-kernel/android/abi_gki_aarch64_qcom"
           test -s "$KMI_SYMBOLS" || { echo "ERROR: pinned Qualcomm GKI KMI symbol list missing"; exit 1; }
-          for sym in __cfi_slowpath kasan_flag_enabled; do
+          for sym in __cfi_slowpath kasan_flag_enabled __tracepoint_android_vh_subpage_dma_contig_alloc; do
             grep -qw "$sym" "$OUT/Module.symvers" || { echo "ERROR: $sym missing from Module.symvers"; exit 1; }
             grep -qw "$sym" "$KMI_SYMBOLS" || { echo "ERROR: $sym missing from pinned Qualcomm KMI symbol list"; exit 1; }
           done
