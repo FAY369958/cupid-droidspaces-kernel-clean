@@ -220,6 +220,22 @@ for forbidden_trigger in ("push:", "pull_request:", "schedule:"):
     if re.search(r"(?m)^\s*" + re.escape(forbidden_trigger), workflow_text):
         raise SystemExit("ERROR: automatic workflow trigger is forbidden: " + forbidden_trigger)
 
+
+# Verify post-defconfig ordering and the dual-tree ABI patch contract.
+for marker in (
+    "POST_DEFCONFIG_CMDS",
+    "append_cmd POST_DEFCONFIG_CMDS",
+    "apply_cupid_droidspaces_config",
+    "olddefconfig",
+    "CONFIG_KASAN_HW_TAGS",
+    "git -C \"$target\" apply --check",
+    "apply_cupid_subpage_dma_hook \"$KERNEL_DIR\"",
+    "apply_cupid_subpage_dma_hook \"$MSM_KERNEL_DIR\"",
+    "cmp -s \"$MSM_KERNEL_DIR/android/abi_gki_aarch64.xml\" \"$KERNEL_DIR/android/abi_gki_aarch64.xml\"",
+):
+    if marker not in patch_script:
+        raise SystemExit("ERROR: Cupid post-defconfig / dual-tree ABI contract missing: " + marker)
+
 print("CUPID_FINAL_IMAGE_AND_CONFIG_PREFLIGHT=PASS")
 
 print("CUPID_OUTER_KMI_STRICT_PREFLIGHT=PASS")
