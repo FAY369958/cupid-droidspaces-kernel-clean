@@ -110,6 +110,7 @@ required_collector_markers = [
     "MODULE_DEPENDENCY_METADATA=NOT_FOUND",
     "MODULE_DEPENDENCY_GRAPH=NOT_VALIDATED",
     "09-audit-module-stage-split.py",
+    "MODULE-STAGE-SPLIT-STATUS.txt",
     'rm -rf "$MODULE_AUDIT"',
     'unexpected module audit output path',
     "modules.alias.bin",
