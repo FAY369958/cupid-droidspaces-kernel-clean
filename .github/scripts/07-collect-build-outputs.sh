@@ -38,7 +38,8 @@ mkdir -p "$GITHUB_WORKSPACE/artifact-summary"
          -o -name 'modules.order' -o -name 'modules.load' \
          -o -name 'modules.dep' -o -name 'modules.alias' \
          -o -name 'modules.softdep' -o -name 'modules.builtin' \
-         -o -name 'modules.builtin.modinfo' -o -name 'vendor_dlkm.modules.load' \
+         -o -name 'modules.builtin.modinfo' -o -name 'modules.builtin.ranges' \
+         -o -name 'vendor_boot.modules.load' -o -name 'vendor_dlkm.modules.load' \
          -o -name 'modules.blocklist' -o -name 'modules.options' \
          -o -name 'modules.symbols' -o -name 'modules.devname' \
          -o -name 'modules.builtin.alias' -o -name 'vendor_dlkm.modules.blocklist' \) -print0
@@ -48,13 +49,29 @@ mkdir -p "$GITHUB_WORKSPACE/artifact-summary"
     mkdir -p "$(dirname "$dest")"
     cp -p "$f" "$dest"
   done
+  # Preserve the pinned Cupid first-stage/vendor-DLKM source lists separately.
+  MODULE_CONFIG_ROOT="$SRCROOT/kernel_platform/msm-kernel"
+  if [ -d "$MODULE_CONFIG_ROOT" ]; then
+    find "$MODULE_CONFIG_ROOT" -type f \
+      \( -name 'modules.list.*' -o -name 'modules.blocklist.*' \
+         -o -name 'modules.vendor_blocklist.*' \) -print0 |
+    while IFS= read -r -d '' f; do
+      rel=$(printf '%s' "$f" | sed "s#^$SRCROOT/##")
+      dest="$MODULE_AUDIT/$rel"
+      mkdir -p "$(dirname "$dest")"
+      cp -p "$f" "$dest"
+    done
+  fi
   {
     echo "Device module evidence collection (audit only; no installation)."
     echo "Source roots: out/msm-kernel-cupid, out/target/product/cupid/obj/DLKM_OBJ/kernel_platform, device/qcom/cupid-kernel"
     ko_count=$(find "$MODULE_AUDIT" -type f -name '*.ko' | wc -l)
     meta_count=$(find "$MODULE_AUDIT" -type f \
       \( -name '.config' -o -name 'Module.symvers' -o -name 'modules.order' \
-         -o -name 'modules.load' -o -name 'modules.dep' -o -name 'modules.alias' \
+         -o -name 'modules.load' -o -name 'vendor_boot.modules.load' \
+         -o -name 'modules.dep' -o -name 'modules.alias' \
+         -o -name 'modules.list.*' -o -name 'modules.blocklist.*' \
+         -o -name 'modules.vendor_blocklist.*' \
          -o -name 'vendor_dlkm.modules.load' -o -name 'vendor_dlkm.modules.blocklist' \) | wc -l)
     echo "KO_COUNT=$ko_count"
     echo "CORE_METADATA_COUNT=$meta_count"
