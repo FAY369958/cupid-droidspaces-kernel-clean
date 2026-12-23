@@ -23,6 +23,52 @@ mkdir -p "$GITHUB_WORKSPACE/artifact-summary"
   if [ -s "$GITHUB_WORKSPACE/src/out/msm-kernel-cupid/gki_kernel/dist/abi_symbollist" ]; then
     cp "$GITHUB_WORKSPACE/src/out/msm-kernel-cupid/gki_kernel/dist/abi_symbollist" "$GITHUB_WORKSPACE/artifact-summary/abi_symbollist-source"
   fi
+  # Preserve device-side module build evidence for review. This is audit-only:
+  # it does not install modules or alter the flashable AnyKernel package.
+  SRCROOT="$GITHUB_WORKSPACE/src"
+  MODULE_AUDIT="$GITHUB_WORKSPACE/artifact-summary/device-modules"
+  mkdir -p "$MODULE_AUDIT"
+  for root in "$SRCROOT/out/msm-kernel-cupid" "$SRCROOT/device/qcom/cupid-kernel"; do
+    [ -d "$root" ] || continue
+    find "$root" -type f \\
+      \\( -name '*.ko' -o -name '.config' -o -name 'Module.symvers' \\
+         -o -name 'modules.order' -o -name 'modules.load' \\
+         -o -name 'modules.dep' -o -name 'modules.alias' \\
+         -o -name 'modules.softdep' -o -name 'modules.builtin' \\
+         -o -name 'modules.builtin.modinfo' -o -name 'vendor_dlkm.modules.load' \\
+         -o -name 'modules.blocklist' -o -name 'modules.options' \\
+         -o -name 'modules.symbols' \\) -print0
+  done | while IFS= read -r -d '' f; do
+    rel="${f#"$SRCROOT"/}"
+    dest="$MODULE_AUDIT/$rel"
+    mkdir -p "$(dirname "$dest")"
+    cp -p "$f" "$dest"
+  done
+  {
+    echo "Device module evidence collection (audit only; no installation)."
+    echo "Source roots: out/msm-kernel-cupid, device/qcom/cupid-kernel"
+    ko_count=$(find "$MODULE_AUDIT" -type f -name '*.ko' | wc -l)
+    meta_count=$(find "$MODULE_AUDIT" -type f \\
+      \\( -name '.config' -o -name 'Module.symvers' -o -name 'modules.order' \\
+         -o -name 'modules.load' -o -name 'modules.dep' -o -name 'modules.alias' \\
+         -o -name 'vendor_dlkm.modules.load' \\) | wc -l)
+    echo "KO_COUNT=$ko_count"
+    echo "CORE_METADATA_COUNT=$meta_count"
+    if [ "$ko_count" -eq 0 ]; then
+      echo "STATUS=WARN_NO_DEVICE_MODULES_FOUND"
+    else
+      echo "STATUS=MODULE_FILES_COLLECTED_NOT_ABI_VERIFIED"
+    fi
+    if [ "$meta_count" -eq 0 ]; then
+      echo "METADATA_STATUS=WARN_NO_MODULE_METADATA_FOUND"
+    else
+      echo "METADATA_STATUS=COLLECTED_REQUIRES_REVIEW"
+    fi
+  } > "$GITHUB_WORKSPACE/artifact-summary/DEVICE-MODULES-STATUS.txt"
+  if [ -d "$MODULE_AUDIT" ]; then
+    find "$MODULE_AUDIT" -type f -print0 | sort -z | xargs -0 -r sha256sum \\
+      > "$GITHUB_WORKSPACE/artifact-summary/DEVICE-MODULES-SHA256SUMS.txt"
+  fi
   echo "Manifest: xiaomi-sm8450-kernel/manifest @ 7d9349bab4a9ab8b6a4e1eb226a60a46968c6cb7"
   echo "Droidspaces-OSS: 0595f961392fe755ef0da6dacc592064d41cc3a7"
   echo "AnyKernel3: 41f04bdb4ee30a44e429c2c1131d5e8bb32b15f1"
