@@ -81,7 +81,7 @@ required_workflow_markers = [
 missing_workflow = [item for item in required_workflow_markers if item not in workflow_text]
 if missing_workflow:
     raise SystemExit("ERROR: workflow outcome reporting missing: " + ", ".join(missing_workflow))
-if re.search(r"(?m)^\\s*push\\s*:", workflow_text):
+if re.search(r"(?m)^\s*push\s*:", workflow_text):
     raise SystemExit("ERROR: kernel build workflow must remain manual-dispatch only")
 
 print("WORKFLOW_OUTCOME_PREFLIGHT=PASS")

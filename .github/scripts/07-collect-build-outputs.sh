@@ -236,7 +236,7 @@ if [ -f "$GITHUB_WORKSPACE/build-cupid.log" ]; then cp "$GITHUB_WORKSPACE/build-
       if [ -s "$GITHUB_WORKSPACE/build-cupid.log" ] && grep -Fq "needs unknown symbol" "$GITHUB_WORKSPACE/build-cupid.log"; then
         echo "UPSTREAM_DEPMOD_RESULT=UNKNOWN_SYMBOL_FAILURE_REPORTED"
       else
-        echo "UPSTREAM_DEPMOD_RESULT=BUILD_FAILED_DEPmod_RESULT_NOT_IDENTIFIED"
+        echo "UPSTREAM_DEPMOD_RESULT=BUILD_FAILED_DEPMOD_RESULT_NOT_IDENTIFIED"
       fi
       ;;
     cancelled)
