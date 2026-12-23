@@ -228,10 +228,10 @@ for marker in (
     "apply_cupid_droidspaces_config",
     "olddefconfig",
     "CONFIG_KASAN_HW_TAGS",
-    "git -C \"$target\" apply --check",
-    "apply_cupid_subpage_dma_hook \"$KERNEL_DIR\"",
-    "apply_cupid_subpage_dma_hook \"$MSM_KERNEL_DIR\"",
-    "cmp -s \"$MSM_KERNEL_DIR/android/abi_gki_aarch64.xml\" \"$KERNEL_DIR/android/abi_gki_aarch64.xml\"",
+    'git -C "$target" apply --check',
+    'apply_cupid_subpage_dma_hook "$KERNEL_DIR"',
+    'apply_cupid_subpage_dma_hook "$MSM_KERNEL_DIR"',
+    'cmp -s "$MSM_KERNEL_DIR/android/abi_gki_aarch64.xml" "$KERNEL_DIR/android/abi_gki_aarch64.xml"',
 ):
     if marker not in patch_script:
         raise SystemExit("ERROR: Cupid post-defconfig / dual-tree ABI contract missing: " + marker)
