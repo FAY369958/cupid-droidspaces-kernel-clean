@@ -47,6 +47,42 @@ new_write = ast.literal_eval(assignments[0].value)
 if not new_write.splitlines()[-1].endswith('could not be restored."'):
     raise SystemExit("ERROR: generated flash_boot shell command has a missing closing quote")
 
+required_flash_contract = [
+    'partsize=$(blockdev --getsize64 "$BLOCK"',
+    '[ "$partsize" = "201326592" ]',
+    'dd if=/dev/zero of="$AKHOME/boot-flash.img" bs=1048576 count=192',
+    'dd if=boot-new.img of="$AKHOME/boot-flash.img" bs=1048576 conv=notrunc',
+    'cmp -s "$AKHOME/boot-flash.img" "$BLOCK"',
+    'dd if=boot.img of="$BLOCK" bs=1048576 count=192',
+    'cmp -s boot.img "$BLOCK"',
+    'blockdev --setro "$BLOCK"',
+]
+missing_flash = [item for item in required_flash_contract if item not in new_write]
+if missing_flash:
+    raise SystemExit("ERROR: generated flash_boot safety contract missing: " + ", ".join(missing_flash))
+for forbidden in (
+    "dd if=/dev/zero of=$BLOCK",
+    "flash_erase $BLOCK",
+    "nandwrite -p $BLOCK",
+    "cat boot-new.img /dev/zero > $BLOCK",
+):
+    if forbidden in new_write:
+        raise SystemExit("ERROR: unsafe upstream flash path remains in generated flash_boot: " + forbidden)
+
+required_installer_contract = [
+    '"(?m)^do.modules=.*$": "do.modules=0"',
+    '"(?m)^BLOCK=.*$": "BLOCK=boot;"',
+    '"(?m)^IS_SLOT_DEVICE=.*$": "IS_SLOT_DEVICE=1;"',
+    '"(?m)^PATCH_VBMETA_FLAG=.*$": "PATCH_VBMETA_FLAG=0;"',
+    'SLOT_SELECT=active; # select current active slot before core setup',
+    'split_boot; # preserve the installed boot ramdisk',
+    'flash_boot; # kernel-only update; keep current ramdisk',
+    'Boot partition does not match active slot; refusing to flash.',
+]
+missing_installer = [item for item in required_installer_contract if item not in source]
+if missing_installer:
+    raise SystemExit("ERROR: generated AnyKernel installer contract missing: " + ", ".join(missing_installer))
+
 # Guard the evidence collector against ambiguous labels and false PASS states.
 collector = pathlib.Path(sys.argv[1]).with_name("07-collect-build-outputs.sh").read_text()
 required_collector_markers = [
