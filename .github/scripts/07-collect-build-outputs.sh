@@ -225,3 +225,28 @@ mkdir -p "$GITHUB_WORKSPACE/artifact-summary"
     -printf '%p %s bytes\n' 2>/dev/null | head -500 || true
 } > "$GITHUB_WORKSPACE/artifact-summary/BUILD-OUTPUTS.txt"
 if [ -f "$GITHUB_WORKSPACE/build-cupid.log" ]; then cp "$GITHUB_WORKSPACE/build-cupid.log" "$GITHUB_WORKSPACE/artifact-summary/"; fi
+{
+  echo "KERNEL_BUILD_STEP_OUTCOME=${KERNEL_BUILD_OUTCOME:-UNKNOWN}"
+  echo "KERNEL_PACKAGE_STEP_OUTCOME=${KERNEL_PACKAGE_OUTCOME:-UNKNOWN}"
+  case "${KERNEL_BUILD_OUTCOME:-unknown}" in
+    success)
+      echo "UPSTREAM_DEPMOD_RESULT=PASS_BUILD_STEP_COMPLETED"
+      ;;
+    failure)
+      if [ -s "$GITHUB_WORKSPACE/build-cupid.log" ] && grep -Fq "needs unknown symbol" "$GITHUB_WORKSPACE/build-cupid.log"; then
+        echo "UPSTREAM_DEPMOD_RESULT=UNKNOWN_SYMBOL_FAILURE_REPORTED"
+      else
+        echo "UPSTREAM_DEPMOD_RESULT=BUILD_FAILED_DEPmod_RESULT_NOT_IDENTIFIED"
+      fi
+      ;;
+    cancelled)
+      echo "UPSTREAM_DEPMOD_RESULT=BUILD_CANCELLED"
+      ;;
+    skipped)
+      echo "UPSTREAM_DEPMOD_RESULT=BUILD_SKIPPED"
+      ;;
+    *)
+      echo "UPSTREAM_DEPMOD_RESULT=UNKNOWN_OUTCOME_NOT_EXPOSED"
+      ;;
+  esac
+} > "$GITHUB_WORKSPACE/artifact-summary/BUILD-STEP-OUTCOMES.txt"

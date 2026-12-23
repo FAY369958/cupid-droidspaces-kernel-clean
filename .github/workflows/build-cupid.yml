@@ -30,13 +30,18 @@ jobs:
       - name: Apply Droidspaces 5.10 kABI patches and config
         run: bash -e -o pipefail "$GITHUB_WORKSPACE/.github/scripts/04-apply-droidspaces-5-10-kabi-patches-and-config.sh"
       - name: Build Xiaomi 12 cupid kernel
+        id: build_kernel
         working-directory: src
         run: bash -e -o pipefail "$GITHUB_WORKSPACE/.github/scripts/05-build-xiaomi-12-cupid-kernel.sh"
       - name: Package AnyKernel3 flashable kernel ZIP
+        id: package_kernel
         working-directory: src
         run: bash -e -o pipefail "$GITHUB_WORKSPACE/.github/scripts/06-package-anykernel3-flashable-kernel-zip.sh"
       - name: Collect build outputs
         if: always()
+        env:
+          KERNEL_BUILD_OUTCOME: ${{ steps.build_kernel.outcome }}
+          KERNEL_PACKAGE_OUTCOME: ${{ steps.package_kernel.outcome }}
         run: bash -e -o pipefail "$GITHUB_WORKSPACE/.github/scripts/07-collect-build-outputs.sh"
       - name: Upload kernel image and flashable ZIP
         if: always()

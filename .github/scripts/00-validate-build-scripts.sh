@@ -68,6 +68,23 @@ if "MODPOST_STATUS=PASS_NO_WARNINGS" in collector:
 if "abi_symbollist-source" in collector:
     raise SystemExit("ERROR: generated abi_symbollist must not be mislabeled as a source baseline")
 
+# Verify the workflow passes real step outcomes into the always-run collector.
+workflow = path.parents[1] / "workflows" / "build-cupid.yml"
+workflow_text = workflow.read_text()
+required_workflow_markers = [
+    "id: build_kernel",
+    "id: package_kernel",
+    "KERNEL_BUILD_OUTCOME: ${{ steps.build_kernel.outcome }}",
+    "KERNEL_PACKAGE_OUTCOME: ${{ steps.package_kernel.outcome }}",
+    "if: always()",
+]
+missing_workflow = [item for item in required_workflow_markers if item not in workflow_text]
+if missing_workflow:
+    raise SystemExit("ERROR: workflow outcome reporting missing: " + ", ".join(missing_workflow))
+if re.search(r"(?m)^\\s*push\\s*:", workflow_text):
+    raise SystemExit("ERROR: kernel build workflow must remain manual-dispatch only")
+
+print("WORKFLOW_OUTCOME_PREFLIGHT=PASS")
 print("COLLECTOR_EVIDENCE_PREFLIGHT=PASS")
 print("EMBEDDED_PYTHON_SYNTAX=PASS")
 print("GENERATED_FLASH_BOOT_QUOTE=PASS")
