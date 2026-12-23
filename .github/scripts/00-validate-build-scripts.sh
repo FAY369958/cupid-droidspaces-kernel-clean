@@ -167,6 +167,19 @@ for marker in (
         raise SystemExit("ERROR: final kernel Image chain verification missing: " + marker)
 if 'KERNEL-ABI-CONFIG.txt' in collector and ' "$DEVICE_OUT/.config"' not in collector:
     raise SystemExit("ERROR: KERNEL-ABI-CONFIG evidence must be read from Cupid device .config")
+package_script = path.with_name("06-package-anykernel3-flashable-kernel-zip.sh").read_text()
+for marker in (
+    'unzip -Z1 "$ZIP" > "$ZIP_LIST"',
+    "grep -qx 'Image' \"$ZIP_LIST\"",
+    "unverified kernel module found inside flashable ZIP",
+    'unzip -p "$ZIP" Image | sha256sum',
+    'release/Image.sha256',
+    'release/SHA256SUMS.txt',
+):
+    if marker not in package_script:
+        raise SystemExit("ERROR: package content/hash verification missing: " + marker)
+if "ZIP_MODULE_SCAN=PASS" not in package_script:
+    raise SystemExit("ERROR: ZIP module scan result missing")
 print("CUPID_FINAL_IMAGE_AND_CONFIG_PREFLIGHT=PASS")
 
 print("CUPID_OUTER_KMI_STRICT_PREFLIGHT=PASS")

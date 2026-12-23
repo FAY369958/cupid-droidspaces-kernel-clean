@@ -211,6 +211,20 @@ zip -qr9 "$GITHUB_WORKSPACE/release/cupid-droidspaces-android12-5.10-AnyKernel3.
 unzip -t "$GITHUB_WORKSPACE/release/cupid-droidspaces-android12-5.10-AnyKernel3.zip"
 unzip -l "$GITHUB_WORKSPACE/release/cupid-droidspaces-android12-5.10-AnyKernel3.zip" | grep -q 'anykernel.sh' || { echo "ERROR: AnyKernel3 installer missing from ZIP"; exit 1; }
 unzip -l "$GITHUB_WORKSPACE/release/cupid-droidspaces-android12-5.10-AnyKernel3.zip" | grep -q 'tools/ak3-core.sh' || { echo "ERROR: AnyKernel3 core missing from ZIP"; exit 1; }
-sha256sum "$GITHUB_WORKSPACE/release/cupid-droidspaces-android12-5.10-AnyKernel3.zip" > "$GITHUB_WORKSPACE/release/SHA256SUMS.txt"
+ZIP="$GITHUB_WORKSPACE/release/cupid-droidspaces-android12-5.10-AnyKernel3.zip"
+ZIP_LIST="$GITHUB_WORKSPACE/release/ZIP-CONTENTS.txt"
+unzip -Z1 "$ZIP" > "$ZIP_LIST"
+grep -qx 'Image' "$ZIP_LIST" || { echo "ERROR: ZIP root Image missing"; exit 1; }
+if grep -Eq '(^|/)[^/]+\\.ko
+ "$ZIP_LIST"; then
+  echo "ERROR: unverified kernel module found inside flashable ZIP"; exit 1
+fi
+IMAGE_SHA256=$(sha256sum "$IMAGE" | awk '{print $1}')
+ZIP_IMAGE_SHA256=$(unzip -p "$ZIP" Image | sha256sum | awk '{print $1}')
+[ "$IMAGE_SHA256" = "$ZIP_IMAGE_SHA256" ] || { echo "ERROR: packaged Image hash differs from verified device Image"; exit 1; }
+printf '%s  Image\\n' "$IMAGE_SHA256" > "$GITHUB_WORKSPACE/release/Image.sha256"
+printf '%s  cupid-droidspaces-android12-5.10-AnyKernel3.zip\\n' "$(sha256sum "$ZIP" | awk '{print $1}')" > "$GITHUB_WORKSPACE/release/SHA256SUMS.txt"
 echo "Packaged kernel Image: $IMAGE"
+echo "PACKAGED_IMAGE_SHA256=$IMAGE_SHA256"
+echo "ZIP_MODULE_SCAN=PASS"
 ls -lh "$GITHUB_WORKSPACE/release/"
