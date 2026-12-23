@@ -28,7 +28,10 @@ mkdir -p "$GITHUB_WORKSPACE/artifact-summary"
   SRCROOT="$GITHUB_WORKSPACE/src"
   MODULE_AUDIT="$GITHUB_WORKSPACE/artifact-summary/device-modules"
   mkdir -p "$MODULE_AUDIT"
-  for root in "$SRCROOT/out/msm-kernel-cupid" "$SRCROOT/device/qcom/cupid-kernel"; do
+  for root in \
+    "$SRCROOT/out/msm-kernel-cupid" \
+    "$SRCROOT/out/target/product/cupid/obj/DLKM_OBJ/kernel_platform" \
+    "$SRCROOT/device/qcom/cupid-kernel"; do
     [ -d "$root" ] || continue
     find "$root" -type f \
       \( -name '*.ko' -o -name '.config' -o -name 'Module.symvers' \
@@ -46,7 +49,7 @@ mkdir -p "$GITHUB_WORKSPACE/artifact-summary"
   done
   {
     echo "Device module evidence collection (audit only; no installation)."
-    echo "Source roots: out/msm-kernel-cupid, device/qcom/cupid-kernel"
+    echo "Source roots: out/msm-kernel-cupid, out/target/product/cupid/obj/DLKM_OBJ/kernel_platform, device/qcom/cupid-kernel"
     ko_count=$(find "$MODULE_AUDIT" -type f -name '*.ko' | wc -l)
     meta_count=$(find "$MODULE_AUDIT" -type f \
       \( -name '.config' -o -name 'Module.symvers' -o -name 'modules.order' \
