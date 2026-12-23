@@ -216,6 +216,14 @@ mkdir -p "$GITHUB_WORKSPACE/artifact-summary"
     echo "DEVICE_FIRST_STAGE_KO_COUNT=$first_stage_ko_count"
     echo "DEVICE_VENDOR_DLKM_KO_COUNT=$vendor_dlkm_ko_count"
     echo "CORE_METADATA_COUNT=$meta_count"
+    dep_metadata_count=$(find "$MODULE_AUDIT" -type f \
+      \( -name 'modules.dep' -o -name 'modules.dep.bin' \) | wc -l)
+    if [ "$dep_metadata_count" -gt 0 ]; then
+      echo "MODULE_DEPENDENCY_METADATA=COLLECTED_NOT_VALIDATED"
+    else
+      echo "MODULE_DEPENDENCY_METADATA=NOT_FOUND"
+    fi
+    echo "MODULE_DEPENDENCY_GRAPH=NOT_VALIDATED"
     if [ "$ko_count" -eq 0 ]; then
       echo "STATUS=WARN_NO_DEVICE_MODULES_FOUND"
     else
