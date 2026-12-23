@@ -47,6 +47,28 @@ new_write = ast.literal_eval(assignments[0].value)
 if not new_write.splitlines()[-1].endswith('could not be restored."'):
     raise SystemExit("ERROR: generated flash_boot shell command has a missing closing quote")
 
+# Guard the evidence collector against ambiguous labels and false PASS states.
+collector = pathlib.Path(sys.argv[1]).with_name("07-collect-build-outputs.sh").read_text()
+required_collector_markers = [
+    "abi_symbollist.raw",
+    "abi_gki_aarch64_qcom",
+    "modules.dep.bin",
+    "modules.alias.bin",
+    "initramfs_staging",
+    "vendor_dlkm_staging",
+    "DEPMOD_UNKNOWN_SYMBOL_DIAGNOSTIC=NOT_REPORTED",
+    "MODPOST_STATUS=NO_WARNINGS_SEEN_IN_LOG",
+    "STOCK_VENDOR_MODULE_ABI=NOT_VERIFIED",
+]
+missing = [item for item in required_collector_markers if item not in collector]
+if missing:
+    raise SystemExit("ERROR: collector evidence contract missing: " + ", ".join(missing))
+if "MODPOST_STATUS=PASS_NO_WARNINGS" in collector:
+    raise SystemExit("ERROR: collector must not report PASS when the build log is absent")
+if "abi_symbollist-source" in collector:
+    raise SystemExit("ERROR: generated abi_symbollist must not be mislabeled as a source baseline")
+
+print("COLLECTOR_EVIDENCE_PREFLIGHT=PASS")
 print("EMBEDDED_PYTHON_SYNTAX=PASS")
 print("GENERATED_FLASH_BOOT_QUOTE=PASS")
 PY

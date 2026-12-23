@@ -39,7 +39,7 @@ mkdir -p "$GITHUB_WORKSPACE/artifact-summary"
         cp -p "$dist/$f" "$ABI_AUDIT/${label}-${f}"
       fi
     done
-    for f in "$dist"/abi-*.xml "$dist"/abi-full-*.xml; do
+    for f in "$dist"/abi-*.xml; do
       [ -s "$f" ] || continue
       cp -p "$f" "$ABI_AUDIT/${label}-$(basename "$f")"
     done
@@ -77,7 +77,9 @@ mkdir -p "$GITHUB_WORKSPACE/artifact-summary"
     else
       echo "KMI_STRICT_SYMBOL_LIST_CHECK=WARN_NOT_CONFIRMED"
     fi
-    if grep -Eq '(^|[[:space:]/])build_abi\.sh([[:space:]]|$)' "$BUILD_LOG" 2>/dev/null; then
+    if [ ! -s "$BUILD_LOG" ]; then
+      echo "FULL_ABI_DUMP_DIFF=BUILD_LOG_MISSING"
+    elif grep -Eq '(^|[[:space:]/])build_abi\.sh([[:space:]]|$)' "$BUILD_LOG"; then
       echo "FULL_ABI_DUMP_DIFF=BUILD_ABI_SCRIPT_SEEN"
     else
       echo "FULL_ABI_DUMP_DIFF=NOT_RUN_BY_CURRENT_WORKFLOW"
@@ -89,12 +91,16 @@ mkdir -p "$GITHUB_WORKSPACE/artifact-summary"
     fi
     echo "MODPOST_WARNING_OCCURRENCES=$modpost_warning_occurrences"
     echo "MODPOST_WARNING_UNIQUE_LINES=$modpost_warning_unique"
-    if [ "$modpost_warning_occurrences" -gt 0 ]; then
+    if [ ! -s "$BUILD_LOG" ]; then
+      echo "MODPOST_STATUS=NOT_CHECKED_BUILD_LOG_MISSING"
+    elif [ "$modpost_warning_occurrences" -gt 0 ]; then
       echo "MODPOST_STATUS=WARN"
     else
-      echo "MODPOST_STATUS=PASS_NO_WARNINGS"
+      echo "MODPOST_STATUS=NO_WARNINGS_SEEN_IN_LOG"
     fi
-    if [ -s "$BUILD_LOG" ] && grep -Fq "has no CRC!" "$BUILD_LOG"; then
+    if [ ! -s "$BUILD_LOG" ]; then
+      echo "MODPOST_NO_CRC_STATUS=BUILD_LOG_MISSING"
+    elif grep -Fq "has no CRC!" "$BUILD_LOG"; then
       echo "MODPOST_NO_CRC_STATUS=WARN"
     else
       echo "MODPOST_NO_CRC_STATUS=NO_NO_CRC_WARNING_SEEN"
@@ -161,7 +167,8 @@ mkdir -p "$GITHUB_WORKSPACE/artifact-summary"
     meta_count=$(find "$MODULE_AUDIT" -type f \
       \( -name '.config' -o -name 'Module.symvers' -o -name 'modules.order' \
          -o -name 'modules.load' -o -name 'vendor_boot.modules.load' \
-         -o -name 'modules.dep' -o -name 'modules.alias' \
+         -o -name 'modules.dep' -o -name 'modules.dep.bin' \
+         -o -name 'modules.alias' -o -name 'modules.alias.bin' \
          -o -name 'modules.list.*' -o -name 'modules.blocklist.*' \
          -o -name 'modules.vendor_blocklist.*' \
          -o -name 'vendor_dlkm.modules.load' -o -name 'vendor_dlkm.modules.blocklist' \) | wc -l)
@@ -177,8 +184,8 @@ mkdir -p "$GITHUB_WORKSPACE/artifact-summary"
       if [ -d "$stage_root" ]; then
         stage_ko_count=$(find "$stage_root" -type f -name '*.ko' | wc -l)
         stage_meta_count=$(find "$stage_root" -type f \
-          \( -name 'modules.order' -o -name 'modules.load' -o -name 'modules.dep' \
-             -o -name 'modules.alias' -o -name 'modules.softdep' -o -name 'modules.blocklist' \) | wc -l)
+          \( -name 'modules.order' -o -name 'modules.load' -o -name 'modules.dep' -o -name 'modules.dep.bin' \
+             -o -name 'modules.alias' -o -name 'modules.alias.bin' -o -name 'modules.softdep' -o -name 'modules.blocklist' \) | wc -l)
         echo "${stage}_STATUS=PRESENT"
         echo "${stage}_KO_COUNT=$stage_ko_count"
         echo "${stage}_METADATA_COUNT=$stage_meta_count"
