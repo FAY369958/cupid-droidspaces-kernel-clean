@@ -241,7 +241,8 @@ mkdir -p "$GITHUB_WORKSPACE/artifact-summary"
   fi
   python3 "$GITHUB_WORKSPACE/.github/scripts/09-audit-module-stage-split.py" \
     "$SRCROOT/out/msm-kernel-cupid/dist" \
-    "$GITHUB_WORKSPACE/artifact-summary/MODULE-STAGE-SPLIT-STATUS.txt"
+    "$GITHUB_WORKSPACE/artifact-summary/MODULE-STAGE-SPLIT-STATUS.txt" \
+    "$SRCROOT/device/qcom/cupid-kernel"
   echo "Manifest: xiaomi-sm8450-kernel/manifest @ 7d9349bab4a9ab8b6a4e1eb226a60a46968c6cb7"
   echo "Droidspaces-OSS: 0595f961392fe755ef0da6dacc592064d41cc3a7"
   echo "AnyKernel3: 41f04bdb4ee30a44e429c2c1131d5e8bb32b15f1"
