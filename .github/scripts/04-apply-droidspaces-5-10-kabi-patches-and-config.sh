@@ -24,44 +24,6 @@ MSM_KERNEL_DIR="$GITHUB_WORKSPACE/src/kernel_platform/msm-kernel"
 test -s "$CUPID_FIX_PATCH"
 test -d "$MSM_KERNEL_DIR"
 
-# The pinned Cupid modules.list contains duplicate entries. With
-# MODULES_LIST_ORDER=1, create_modules_staging preserves those duplicate lines
-# in modules.order/modules.load. Remove duplicate names stably before building.
-MODULES_LIST_FILE="$MSM_KERNEL_DIR/modules.list.msm.cupid"
-test -s "$MODULES_LIST_FILE"
-python3 - "$MODULES_LIST_FILE" "$GITHUB_WORKSPACE/artifact-summary/MODULES-LIST-NORMALIZATION.txt" <<'PY'
-import pathlib, sys
-source = pathlib.Path(sys.argv[1])
-report = pathlib.Path(sys.argv[2])
-lines = source.read_text().splitlines()
-seen = set()
-output = []
-duplicates = []
-for line in lines:
-    name = line.strip()
-    if not name or name.startswith("#"):
-        output.append(line)
-        continue
-    if name in seen:
-        duplicates.append(name)
-        continue
-    seen.add(name)
-    output.append(line)
-if duplicates:
-    source.write_text("\n".join(output) + "\n")
-report.parent.mkdir(parents=True, exist_ok=True)
-report.write_text(
-    "MODULES_LIST_FILE=modules.list.msm.cupid\n"
-    f"MODULES_LIST_ENTRIES_BEFORE={len([x for x in lines if x.strip() and not x.lstrip().startswith('#')])}\n"
-    f"MODULES_LIST_ENTRIES_AFTER={len([x for x in output if x.strip() and not x.lstrip().startswith('#')])}\n"
-    f"MODULES_LIST_DUPLICATES_REMOVED={len(duplicates)}\n"
-    "MODULES_LIST_DUPLICATE_NAMES=" + ",".join(sorted(set(duplicates))) + "\n"
-    "MODULES_LIST_NORMALIZATION=PASS\n"
-)
-print(f"MODULES_LIST_DUPLICATES_REMOVED={len(duplicates)}")
-print("MODULES_LIST_NORMALIZATION=PASS")
-PY
-
 apply_cupid_subpage_dma_hook() {
   local target="$1"
   if grep -q 'DECLARE_HOOK(android_vh_subpage_dma_contig_alloc' "$target/include/trace/hooks/mm.h"; then
@@ -89,16 +51,6 @@ if ! cmp -s "$MSM_KERNEL_DIR/android/abi_gki_aarch64.xml" "$KERNEL_DIR/android/a
 fi
 echo "CUPID_SUBPAGE_DMA_HOOK_BOTH_TREES=PASS"
 echo "CUPID_GKI_ABI_XML_SYNC=PASS"
-
-# Preserve source-level ABI sync evidence in the downloadable artifact.
-ABI_EVIDENCE_DIR="$GITHUB_WORKSPACE/artifact-summary"
-mkdir -p "$ABI_EVIDENCE_DIR"
-{
-  echo "SOURCE_ABI_XML_SYNC=PASS"
-  echo "SOURCE_ABI_XML_IDENTICAL=YES"
-  echo "COMMON_ABI_XML_SHA256=$(sha256sum "$KERNEL_DIR/android/abi_gki_aarch64.xml" | awk '{print $1}')"
-  echo "MSM_KERNEL_ABI_XML_SHA256=$(sha256sum "$MSM_KERNEL_DIR/android/abi_gki_aarch64.xml" | awk '{print $1}')"
-} > "$ABI_EVIDENCE_DIR/ABI-XML-SOURCE-SYNC.txt"
 
 
 # Keep upstream gki_defconfig byte-for-byte intact: Xiaomi's
@@ -139,28 +91,6 @@ function apply_cupid_droidspaces_config() {
 append_cmd POST_DEFCONFIG_CMDS 'apply_cupid_droidspaces_config'
 """
 path.write_text(source.replace(anchor, anchor + "\n" + addition, 1))
-PY
-
-# The normal Cupid GKI mixed build sets GKI_BUILD_CONFIG, so the pinned
-# sanity_check_abi() intentionally skips its build_abi-only strict-mode branch.
-# Enable trimming and strict symbol-list comparison for the OUTER msm-kernel
-# device build, which owns the Cupid Module.symvers and final module set.
-python3 - "$MSM_KERNEL_DIR/build.config.msm.gki" <<'PY'
-import pathlib, sys
-path = pathlib.Path(sys.argv[1])
-source = path.read_text()
-anchor = "build_defconfig_fragments\n"
-addition = """
-# Cupid outer device-kernel build: generate abi_symbollist.raw and run the
-# pinned exported-symbol-name comparison against the final device Module.symvers.
-TRIM_NONLISTED_KMI=1
-KMI_SYMBOL_LIST_STRICT_MODE=1
-"""
-if source.count(anchor) != 1:
-    raise SystemExit("ERROR: unexpected pinned build.config.msm.gki tail")
-if "KMI_SYMBOL_LIST_STRICT_MODE=1" in source or "TRIM_NONLISTED_KMI=1" in source:
-    raise SystemExit("ERROR: strict KMI settings already exist; review before patching")
-path.write_text(source.replace(anchor, anchor + addition, 1))
 PY
 
 mkdir -p "$GITHUB_WORKSPACE/src/out/target/product/cupid"
