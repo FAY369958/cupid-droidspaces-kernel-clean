@@ -87,6 +87,9 @@ if missing_installer:
 collector = pathlib.Path(sys.argv[1]).with_name("07-collect-build-outputs.sh").read_text()
 required_collector_markers = [
     "abi_symbollist.raw",
+    "device-Module.symvers",
+    "device-abi_symbollist.raw",
+    "gki-common-Module.symvers",
     "abi_gki_aarch64_qcom",
     "modules.dep.bin",
     "modules.alias.bin",
@@ -140,6 +143,10 @@ for marker in (
         raise SystemExit("ERROR: Cupid device KMI evidence check missing: " + marker)
 if 'grep -qw "$sym" "$OUT/Module.symvers"' in build_script:
     raise SystemExit("ERROR: KMI symbols must be checked against the outer device Module.symvers")
+if 'grep -w "$sym" "$DEVICE_OUT/Module.symvers"' not in collector:
+    raise SystemExit("ERROR: collector KMI evidence must use outer Cupid device Module.symvers")
+if 'grep -w "$sym" "$DEVICE_OUT/abi_symbollist.raw"' not in collector:
+    raise SystemExit("ERROR: collector KMI evidence must use outer Cupid device abi_symbollist.raw")
 print("CUPID_OUTER_KMI_STRICT_PREFLIGHT=PASS")
 
 print("WORKFLOW_OUTCOME_PREFLIGHT=PASS")

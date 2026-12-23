@@ -3,6 +3,7 @@ set -euo pipefail
 mkdir -p "$GITHUB_WORKSPACE/artifact-summary"
 {
   OUT="$GITHUB_WORKSPACE/src/out/msm-kernel-cupid/gki_kernel/common"
+  DEVICE_OUT="$GITHUB_WORKSPACE/src/out/msm-kernel-cupid/msm-kernel"
   SRCROOT="$GITHUB_WORKSPACE/src"
   ARTIFACT_SUMMARY="$GITHUB_WORKSPACE/artifact-summary"
   BUILD_LOG="$GITHUB_WORKSPACE/build-cupid.log"
@@ -10,18 +11,22 @@ mkdir -p "$GITHUB_WORKSPACE/artifact-summary"
     cp "$OUT/arch/arm64/boot/Image" "$GITHUB_WORKSPACE/artifact-summary/Image-gki-common-NOT-FLASHABLE"
     sha256sum "$OUT/arch/arm64/boot/Image" > "$GITHUB_WORKSPACE/artifact-summary/Image-gki-common.sha256"
   fi
+  # Keep GKI-common evidence distinct from the outer Cupid device-kernel KMI.
   for f in .config abi_symbollist.raw Module.symvers; do
-    if [ -s "$OUT/$f" ]; then cp "$OUT/$f" "$GITHUB_WORKSPACE/artifact-summary/$f"; fi
+    if [ -s "$OUT/$f" ]; then cp "$OUT/$f" "$GITHUB_WORKSPACE/artifact-summary/gki-common-$f"; fi
   done
-  if [ -s "$OUT/.config" ]; then
-    cp "$OUT/.config" "$GITHUB_WORKSPACE/artifact-summary/kernel.config.txt"
+  for f in .config abi_symbollist.raw Module.symvers; do
+    if [ -s "$DEVICE_OUT/$f" ]; then cp "$DEVICE_OUT/$f" "$GITHUB_WORKSPACE/artifact-summary/device-$f"; fi
+  done
+  if [ -s "$DEVICE_OUT/.config" ]; then
+    cp "$DEVICE_OUT/.config" "$GITHUB_WORKSPACE/artifact-summary/kernel.config.txt"
     grep -E '^(CONFIG_(CFI|CFI_CLANG|CFI_PERMISSIVE|LTO_CLANG|LTO_CLANG_THIN|KASAN|KASAN_GENERIC|KASAN_HW_TAGS|KASAN_INLINE|KASAN_OUTLINE|KASAN_SW_TAGS|MODULES|MODVERSIONS|TRIM_UNUSED_KSYMS|UNUSED_KSYMS_WHITELIST|DEBUG_INFO|NAMESPACES|SYSVIPC|POSIX_MQUEUE|IPC_NS|PID_NS|DEVTMPFS|NETFILTER_XT_MATCH_ADDRTYPE|ANDROID_VENDOR_HOOKS)=|# CONFIG_(CFI|CFI_CLANG|CFI_PERMISSIVE|LTO_CLANG|LTO_CLANG_THIN|KASAN|KASAN_GENERIC|KASAN_HW_TAGS|KASAN_INLINE|KASAN_OUTLINE|KASAN_SW_TAGS|TRIM_UNUSED_KSYMS|DEBUG_INFO) is not set)' "$OUT/.config" > "$GITHUB_WORKSPACE/artifact-summary/KERNEL-ABI-CONFIG.txt" || true
   fi
   {
     for sym in __cfi_slowpath kasan_flag_enabled __tracepoint_android_vh_subpage_dma_contig_alloc; do
       echo "===== $sym ====="
-      grep -w "$sym" "$OUT/Module.symvers" || echo "NOT PRESENT IN Module.symvers"
-      grep -w "$sym" "$OUT/abi_symbollist.raw" || echo "NOT PRESENT IN abi_symbollist.raw"
+      grep -w "$sym" "$DEVICE_OUT/Module.symvers" || echo "NOT PRESENT IN Cupid device Module.symvers"
+      grep -w "$sym" "$DEVICE_OUT/abi_symbollist.raw" || echo "NOT PRESENT IN Cupid device abi_symbollist.raw"
     done
   } > "$GITHUB_WORKSPACE/artifact-summary/KERNEL-ABI-SYMBOL-CHECK.txt"
   # Preserve ABI inputs and build outputs as separate evidence; abi.xml copied
