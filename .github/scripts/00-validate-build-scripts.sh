@@ -83,6 +83,18 @@ missing_installer = [item for item in required_installer_contract if item not in
 if missing_installer:
     raise SystemExit("ERROR: generated AnyKernel installer contract missing: " + ", ".join(missing_installer))
 
+# Guard the module stage-split audit script.
+module_split_audit = pathlib.Path(sys.argv[1]).with_name("09-audit-module-stage-split.py").read_text()
+for marker in (
+    "vendor_dlkm.modules.load",
+    "FIRST_STAGE_MISSING_COUNT=",
+    "STAGE_LIST_OVERLAP_COUNT=",
+    "DIST_UNCLASSIFIED_COUNT=",
+    "SPLIT_STATUS=FAIL_REVIEW_REQUIRED",
+):
+    if marker not in module_split_audit:
+        raise SystemExit("ERROR: module stage-split audit contract missing: " + marker)
+
 # Guard the evidence collector against ambiguous labels and false PASS states.
 collector = pathlib.Path(sys.argv[1]).with_name("07-collect-build-outputs.sh").read_text()
 required_collector_markers = [
@@ -94,6 +106,14 @@ required_collector_markers = [
     "MODULE_DEPENDENCY_METADATA=COLLECTED_NOT_VALIDATED",
     "MODULE_DEPENDENCY_METADATA=NOT_FOUND",
     "MODULE_DEPENDENCY_GRAPH=NOT_VALIDATED",
+    "MODULE_STAGE_SPLIT_AUDIT=09-audit-module-stage-split.py",
+    "FIRST_STAGE_MISSING_COUNT=",
+    "STAGE_LIST_OVERLAP_COUNT=",
+    "DIST_UNCLASSIFIED_COUNT=",
+    "SPLIT_STATUS=PASS_LISTS_COVER_DIST",
+    "SPLIT_STATUS=FAIL_REVIEW_REQUIRED",
+    "SPLIT_STATUS=WARN_FIRST_STAGE_FALLBACK",
+    "SPLIT_STATUS=WARN_VENDOR_LIST_MISSING",
     'rm -rf "$MODULE_AUDIT"',
     'unexpected module audit output path',
     "modules.alias.bin",
