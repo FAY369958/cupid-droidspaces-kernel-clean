@@ -180,6 +180,14 @@ for marker in (
         raise SystemExit("ERROR: package content/hash verification missing: " + marker)
 if "ZIP_MODULE_SCAN=PASS" not in package_script:
     raise SystemExit("ERROR: ZIP module scan result missing")
+for marker in (
+    'rm -rf "$RELEASE" "$PKG"',
+    "grep -qx 'do.devicecheck=1' \"$PKG/anykernel.sh\"",
+    "grep -qx 'device.name1=cupid' \"$PKG/anykernel.sh\"",
+    "grep -qx 'BLOCK=boot;' \"$PKG/anykernel.sh\"",
+):
+    if marker not in package_script:
+        raise SystemExit("ERROR: clean-release/device-identity preflight missing: " + marker)
 print("CUPID_FINAL_IMAGE_AND_CONFIG_PREFLIGHT=PASS")
 
 print("CUPID_OUTER_KMI_STRICT_PREFLIGHT=PASS")

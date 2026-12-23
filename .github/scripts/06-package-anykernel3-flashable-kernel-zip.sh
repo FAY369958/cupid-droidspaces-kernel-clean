@@ -12,7 +12,13 @@ file "$IMAGE"
 sha256sum "$IMAGE"
 test "$(stat -c %s "$IMAGE")" -ge 10000000 || { echo "ERROR: kernel Image unexpectedly small"; exit 1; }
 
+# Remove prior package outputs so no stale ZIP or AnyKernel tree can leak into this run.
 PKG="$GITHUB_WORKSPACE/AnyKernel3-cupid"
+RELEASE="$GITHUB_WORKSPACE/release"
+[ "$PKG" = "$GITHUB_WORKSPACE/AnyKernel3-cupid" ] || { echo "ERROR: unexpected package workspace path"; exit 1; }
+[ "$RELEASE" = "$GITHUB_WORKSPACE/release" ] || { echo "ERROR: unexpected release workspace path"; exit 1; }
+rm -rf "$RELEASE" "$PKG"
+mkdir -p "$RELEASE"
 git clone https://github.com/osm0sis/AnyKernel3.git "$PKG"
 git -C "$PKG" checkout 41f04bdb4ee30a44e429c2c1131d5e8bb32b15f1
 cp "$IMAGE" "$PKG/Image"
@@ -201,6 +207,9 @@ assert marker in core, "Pinned AnyKernel3 no longer maps PATCH_VBMETA_FLAG=0 to 
 print("PATCH_VBMETA_FLAG_ZERO_MEANS_FALSE=PASS")
 PY
 
+grep -qx 'do.devicecheck=1' "$PKG/anykernel.sh" || { echo "ERROR: device identity check is not enabled"; exit 1; }
+grep -qx 'device.name1=cupid' "$PKG/anykernel.sh" || { echo "ERROR: AnyKernel package identity is not cupid"; exit 1; }
+grep -qx 'BLOCK=boot;' "$PKG/anykernel.sh" || { echo "ERROR: package target is not boot"; exit 1; }
 sh -n "$PKG/anykernel.sh"
 sh -n "$PKG/tools/ak3-core.sh"
 echo "ANYKERNEL_SHELL_SYNTAX=PASS"
