@@ -91,6 +91,8 @@ required_collector_markers = [
     'cp "$DEVICE_OUT/$f" "$GITHUB_WORKSPACE/artifact-summary/device-$f"',
     "abi_gki_aarch64_qcom",
     "modules.dep.bin",
+    'rm -rf "$MODULE_AUDIT"',
+    'unexpected module audit output path',
     "modules.alias.bin",
     "initramfs_staging",
     "vendor_dlkm_staging",

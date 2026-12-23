@@ -137,6 +137,12 @@ mkdir -p "$GITHUB_WORKSPACE/artifact-summary"
   # it does not install modules or alter the flashable AnyKernel package.
   SRCROOT="$GITHUB_WORKSPACE/src"
   MODULE_AUDIT="$GITHUB_WORKSPACE/artifact-summary/device-modules"
+  [ "$MODULE_AUDIT" = "$GITHUB_WORKSPACE/artifact-summary/device-modules" ] || {
+    echo "ERROR: unexpected module audit output path" >&2
+    exit 1
+  }
+  # The collector is safe to rerun: discard only its own previous evidence tree.
+  rm -rf "$MODULE_AUDIT"
   mkdir -p "$MODULE_AUDIT"
   for root in \
     "$SRCROOT/out/msm-kernel-cupid" \
