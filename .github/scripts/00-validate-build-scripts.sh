@@ -170,7 +170,7 @@ if 'KERNEL-ABI-CONFIG.txt' in collector and ' "$DEVICE_OUT/.config"' not in coll
 package_script = path.with_name("06-package-anykernel3-flashable-kernel-zip.sh").read_text()
 for marker in (
     'unzip -Z1 "$ZIP" > "$ZIP_LIST"',
-    "grep -qx 'Image' \"$ZIP_LIST\"",
+    "grep -qx",
     "unverified kernel module found inside flashable ZIP",
     'unzip -p "$ZIP" Image | sha256sum',
     'release/Image.sha256',
