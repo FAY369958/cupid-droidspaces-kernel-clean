@@ -48,15 +48,15 @@ for line in lines:
     seen.add(name)
     output.append(line)
 if duplicates:
-    source.write_text("\\n".join(output) + "\\n")
+    source.write_text("\n".join(output) + "\n")
 report.parent.mkdir(parents=True, exist_ok=True)
 report.write_text(
-    "MODULES_LIST_FILE=modules.list.msm.cupid\\n"
-    f"MODULES_LIST_ENTRIES_BEFORE={len([x for x in lines if x.strip() and not x.lstrip().startswith('#')])}\\n"
-    f"MODULES_LIST_ENTRIES_AFTER={len([x for x in output if x.strip() and not x.lstrip().startswith('#')])}\\n"
-    f"MODULES_LIST_DUPLICATES_REMOVED={len(duplicates)}\\n"
-    "MODULES_LIST_DUPLICATE_NAMES=" + ",".join(sorted(set(duplicates))) + "\\n"
-    "MODULES_LIST_NORMALIZATION=PASS\\n"
+    "MODULES_LIST_FILE=modules.list.msm.cupid\n"
+    f"MODULES_LIST_ENTRIES_BEFORE={len([x for x in lines if x.strip() and not x.lstrip().startswith('#')])}\n"
+    f"MODULES_LIST_ENTRIES_AFTER={len([x for x in output if x.strip() and not x.lstrip().startswith('#')])}\n"
+    f"MODULES_LIST_DUPLICATES_REMOVED={len(duplicates)}\n"
+    "MODULES_LIST_DUPLICATE_NAMES=" + ",".join(sorted(set(duplicates))) + "\n"
+    "MODULES_LIST_NORMALIZATION=PASS\n"
 )
 print(f"MODULES_LIST_DUPLICATES_REMOVED={len(duplicates)}")
 print("MODULES_LIST_NORMALIZATION=PASS")
