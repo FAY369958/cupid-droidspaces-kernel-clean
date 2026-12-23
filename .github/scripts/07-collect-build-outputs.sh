@@ -30,16 +30,16 @@ mkdir -p "$GITHUB_WORKSPACE/artifact-summary"
   mkdir -p "$MODULE_AUDIT"
   for root in "$SRCROOT/out/msm-kernel-cupid" "$SRCROOT/device/qcom/cupid-kernel"; do
     [ -d "$root" ] || continue
-    find "$root" -type f \\
-      \\( -name '*.ko' -o -name '.config' -o -name 'Module.symvers' \\
-         -o -name 'modules.order' -o -name 'modules.load' \\
-         -o -name 'modules.dep' -o -name 'modules.alias' \\
-         -o -name 'modules.softdep' -o -name 'modules.builtin' \\
-         -o -name 'modules.builtin.modinfo' -o -name 'vendor_dlkm.modules.load' \\
-         -o -name 'modules.blocklist' -o -name 'modules.options' \\
-         -o -name 'modules.symbols' \\) -print0
+    find "$root" -type f \
+      \( -name '*.ko' -o -name '.config' -o -name 'Module.symvers' \
+         -o -name 'modules.order' -o -name 'modules.load' \
+         -o -name 'modules.dep' -o -name 'modules.alias' \
+         -o -name 'modules.softdep' -o -name 'modules.builtin' \
+         -o -name 'modules.builtin.modinfo' -o -name 'vendor_dlkm.modules.load' \
+         -o -name 'modules.blocklist' -o -name 'modules.options' \
+         -o -name 'modules.symbols' \) -print0
   done | while IFS= read -r -d '' f; do
-    rel="${f#"$SRCROOT"/}"
+    rel=$(printf '%s' "$f" | sed "s#^$SRCROOT/##")
     dest="$MODULE_AUDIT/$rel"
     mkdir -p "$(dirname "$dest")"
     cp -p "$f" "$dest"
@@ -48,10 +48,10 @@ mkdir -p "$GITHUB_WORKSPACE/artifact-summary"
     echo "Device module evidence collection (audit only; no installation)."
     echo "Source roots: out/msm-kernel-cupid, device/qcom/cupid-kernel"
     ko_count=$(find "$MODULE_AUDIT" -type f -name '*.ko' | wc -l)
-    meta_count=$(find "$MODULE_AUDIT" -type f \\
-      \\( -name '.config' -o -name 'Module.symvers' -o -name 'modules.order' \\
-         -o -name 'modules.load' -o -name 'modules.dep' -o -name 'modules.alias' \\
-         -o -name 'vendor_dlkm.modules.load' \\) | wc -l)
+    meta_count=$(find "$MODULE_AUDIT" -type f \
+      \( -name '.config' -o -name 'Module.symvers' -o -name 'modules.order' \
+         -o -name 'modules.load' -o -name 'modules.dep' -o -name 'modules.alias' \
+         -o -name 'vendor_dlkm.modules.load' \) | wc -l)
     echo "KO_COUNT=$ko_count"
     echo "CORE_METADATA_COUNT=$meta_count"
     if [ "$ko_count" -eq 0 ]; then
@@ -66,7 +66,7 @@ mkdir -p "$GITHUB_WORKSPACE/artifact-summary"
     fi
   } > "$GITHUB_WORKSPACE/artifact-summary/DEVICE-MODULES-STATUS.txt"
   if [ -d "$MODULE_AUDIT" ]; then
-    find "$MODULE_AUDIT" -type f -print0 | sort -z | xargs -0 -r sha256sum \\
+    find "$MODULE_AUDIT" -type f -print0 | sort -z | xargs -0 -r sha256sum \
       > "$GITHUB_WORKSPACE/artifact-summary/DEVICE-MODULES-SHA256SUMS.txt"
   fi
   echo "Manifest: xiaomi-sm8450-kernel/manifest @ 7d9349bab4a9ab8b6a4e1eb226a60a46968c6cb7"
