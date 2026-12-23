@@ -24,10 +24,6 @@ mkdir -p "$GITHUB_WORKSPACE/artifact-summary"
       grep -w "$sym" "$OUT/abi_symbollist.raw" || echo "NOT PRESENT IN abi_symbollist.raw"
     done
   } > "$GITHUB_WORKSPACE/artifact-summary/KERNEL-ABI-SYMBOL-CHECK.txt"
-  if [ -s "$GITHUB_WORKSPACE/src/out/msm-kernel-cupid/gki_kernel/dist/abi_symbollist" ]; then
-    cp "$GITHUB_WORKSPACE/src/out/msm-kernel-cupid/gki_kernel/dist/abi_symbollist" "$GITHUB_WORKSPACE/artifact-summary/abi_symbollist-source"
-  fi
-
   # Preserve ABI inputs and build outputs as separate evidence; abi.xml copied
   # by build.sh is a baseline, not a newly generated ABI dump.
   ABI_AUDIT="$ARTIFACT_SUMMARY/abi-evidence"
@@ -38,9 +34,24 @@ mkdir -p "$GITHUB_WORKSPACE/artifact-summary"
     label="${entry%%:*}"
     dist="${entry#*:}"
     [ -d "$dist" ] || continue
-    for f in abi.xml abi.prop abi_symbollist abi.report abi.report.short; do
+    for f in abi.xml abi.prop abi_symbollist abi_symbollist.raw abi.report abi.report.short; do
       if [ -s "$dist/$f" ]; then
         cp -p "$dist/$f" "$ABI_AUDIT/${label}-${f}"
+      fi
+    done
+    for f in "$dist"/abi-*.xml "$dist"/abi-full-*.xml; do
+      [ -s "$f" ] || continue
+      cp -p "$f" "$ABI_AUDIT/${label}-$(basename "$f")"
+    done
+  done
+  # Keep the actual pinned ABI definition and KMI allowlist distinct from
+  # generated dist files. The source-sync report above records the XML hashes.
+  for tree in common msm-kernel; do
+    source_dir="$SRCROOT/kernel_platform/$tree/android"
+    [ -d "$source_dir" ] || continue
+    for f in abi_gki_aarch64.xml abi_gki_aarch64_qcom; do
+      if [ -s "$source_dir/$f" ]; then
+        cp -p "$source_dir/$f" "$ABI_AUDIT/source-${tree}-$(basename "$f")"
       fi
     done
   done
@@ -88,6 +99,17 @@ mkdir -p "$GITHUB_WORKSPACE/artifact-summary"
     else
       echo "MODPOST_NO_CRC_STATUS=NO_NO_CRC_WARNING_SEEN"
     fi
+    if [ -s "$BUILD_LOG" ]; then
+      if grep -Fq "needs unknown symbol" "$BUILD_LOG"; then
+        echo "DEPMOD_UNKNOWN_SYMBOL_DIAGNOSTIC=FOUND"
+      else
+        echo "DEPMOD_UNKNOWN_SYMBOL_DIAGNOSTIC=NOT_REPORTED"
+      fi
+      grep -n -C 2 -E 'depmod|needs unknown symbol|Creating initramfs|Creating vendor_dlkm image|ERROR: kernel module' "$BUILD_LOG" \
+        > "$ARTIFACT_SUMMARY/DEPMOD-LOG-EXCERPT.txt" || true
+    else
+      echo "DEPMOD_UNKNOWN_SYMBOL_DIAGNOSTIC=BUILD_LOG_MISSING"
+    fi
     echo "STOCK_VENDOR_MODULE_ABI=NOT_VERIFIED"
     echo "NOTE=KMI symbol-list comparison checks exported symbol names; it is not a CRC/type-layout ABI dump comparison."
   } > "$ARTIFACT_SUMMARY/ABI-VERIFICATION-STATUS.txt"
@@ -104,12 +126,14 @@ mkdir -p "$GITHUB_WORKSPACE/artifact-summary"
     find "$root" -type f \
       \( -name '*.ko' -o -name '.config' -o -name 'Module.symvers' \
          -o -name 'modules.order' -o -name 'modules.load' \
-         -o -name 'modules.dep' -o -name 'modules.alias' \
+         -o -name 'modules.dep' -o -name 'modules.dep.bin' \
+         -o -name 'modules.alias' -o -name 'modules.alias.bin' \
          -o -name 'modules.softdep' -o -name 'modules.builtin' \
          -o -name 'modules.builtin.modinfo' -o -name 'modules.builtin.ranges' \
+         -o -name 'modules.symbols.bin' -o -name 'System.map' -o -name 'vmlinux.symvers' \
          -o -name 'vendor_boot.modules.load' -o -name 'vendor_dlkm.modules.load' \
          -o -name 'modules.blocklist' -o -name 'modules.options' \
-         -o -name 'modules.symbols' -o -name 'modules.devname' \
+         -o -name 'modules.symbols' -o -name 'modules.symbols.bin' -o -name 'modules.devname' \
          -o -name 'modules.builtin.alias' -o -name 'vendor_dlkm.modules.blocklist' \) -print0
   done | while IFS= read -r -d '' f; do
     rel=$(printf '%s' "$f" | sed "s#^$SRCROOT/##")
@@ -146,8 +170,22 @@ mkdir -p "$GITHUB_WORKSPACE/artifact-summary"
     dlkm_stage_ko_count=$(find "$SRCROOT/out/target/product/cupid/obj/DLKM_OBJ/kernel_platform" -type f -name '*.ko' 2>/dev/null | wc -l || true)
     first_stage_ko_count=$(find "$SRCROOT/device/qcom/cupid-kernel" -maxdepth 1 -type f -name '*.ko' 2>/dev/null | wc -l || true)
     vendor_dlkm_ko_count=$(find "$SRCROOT/device/qcom/cupid-kernel/vendor_dlkm" -type f -name '*.ko' 2>/dev/null | wc -l || true)
-    echo "BUILD_DIST_KO_COUNT=$dist_ko_count"
-    echo "DLKM_STAGING_KO_COUNT=$dlkm_stage_ko_count"
+    echo "BUILD_TREE_KO_COUNT=$dist_ko_count"
+    echo "DLKM_COMPILE_OUTPUT_KO_COUNT=$dlkm_stage_ko_count"
+    for stage in initramfs_staging vendor_dlkm_staging; do
+      stage_root="$SRCROOT/out/msm-kernel-cupid/staging/$stage"
+      if [ -d "$stage_root" ]; then
+        stage_ko_count=$(find "$stage_root" -type f -name '*.ko' | wc -l)
+        stage_meta_count=$(find "$stage_root" -type f \
+          \( -name 'modules.order' -o -name 'modules.load' -o -name 'modules.dep' \
+             -o -name 'modules.alias' -o -name 'modules.softdep' -o -name 'modules.blocklist' \) | wc -l)
+        echo "${stage}_STATUS=PRESENT"
+        echo "${stage}_KO_COUNT=$stage_ko_count"
+        echo "${stage}_METADATA_COUNT=$stage_meta_count"
+      else
+        echo "${stage}_STATUS=NOT_FOUND"
+      fi
+    done
     echo "DEVICE_FIRST_STAGE_KO_COUNT=$first_stage_ko_count"
     echo "DEVICE_VENDOR_DLKM_KO_COUNT=$vendor_dlkm_ko_count"
     echo "CORE_METADATA_COUNT=$meta_count"
