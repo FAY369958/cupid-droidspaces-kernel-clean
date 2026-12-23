@@ -245,6 +245,17 @@ for forbidden_trigger in ("push:", "pull_request:", "schedule:"):
         raise SystemExit("ERROR: automatic workflow trigger is forbidden: " + forbidden_trigger)
 
 
+# Verify stable de-duplication of the pinned Cupid first-stage module list.
+for marker in (
+    'MODULES_LIST_FILE="$MSM_KERNEL_DIR/modules.list.msm.cupid"',
+    'MODULES_LIST_DUPLICATES_REMOVED=',
+    'MODULES_LIST_NORMALIZATION=PASS',
+    'if name in seen:',
+    'source.write_text',
+):
+    if marker not in patch_script:
+        raise SystemExit("ERROR: Cupid modules.list normalization contract missing: " + marker)
+
 # Verify post-defconfig ordering and the dual-tree ABI patch contract.
 for marker in (
     "POST_DEFCONFIG_CMDS",

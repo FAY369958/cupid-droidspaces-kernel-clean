@@ -24,6 +24,44 @@ MSM_KERNEL_DIR="$GITHUB_WORKSPACE/src/kernel_platform/msm-kernel"
 test -s "$CUPID_FIX_PATCH"
 test -d "$MSM_KERNEL_DIR"
 
+# The pinned Cupid modules.list contains duplicate entries. With
+# MODULES_LIST_ORDER=1, create_modules_staging preserves those duplicate lines
+# in modules.order/modules.load. Remove duplicate names stably before building.
+MODULES_LIST_FILE="$MSM_KERNEL_DIR/modules.list.msm.cupid"
+test -s "$MODULES_LIST_FILE"
+python3 - "$MODULES_LIST_FILE" "$GITHUB_WORKSPACE/artifact-summary/MODULES-LIST-NORMALIZATION.txt" <<'PY'
+import pathlib, sys
+source = pathlib.Path(sys.argv[1])
+report = pathlib.Path(sys.argv[2])
+lines = source.read_text().splitlines()
+seen = set()
+output = []
+duplicates = []
+for line in lines:
+    name = line.strip()
+    if not name or name.startswith("#"):
+        output.append(line)
+        continue
+    if name in seen:
+        duplicates.append(name)
+        continue
+    seen.add(name)
+    output.append(line)
+if duplicates:
+    source.write_text("\\n".join(output) + "\\n")
+report.parent.mkdir(parents=True, exist_ok=True)
+report.write_text(
+    "MODULES_LIST_FILE=modules.list.msm.cupid\\n"
+    f"MODULES_LIST_ENTRIES_BEFORE={len([x for x in lines if x.strip() and not x.lstrip().startswith('#')])}\\n"
+    f"MODULES_LIST_ENTRIES_AFTER={len([x for x in output if x.strip() and not x.lstrip().startswith('#')])}\\n"
+    f"MODULES_LIST_DUPLICATES_REMOVED={len(duplicates)}\\n"
+    "MODULES_LIST_DUPLICATE_NAMES=" + ",".join(sorted(set(duplicates))) + "\\n"
+    "MODULES_LIST_NORMALIZATION=PASS\\n"
+)
+print(f"MODULES_LIST_DUPLICATES_REMOVED={len(duplicates)}")
+print("MODULES_LIST_NORMALIZATION=PASS")
+PY
+
 apply_cupid_subpage_dma_hook() {
   local target="$1"
   if grep -q 'DECLARE_HOOK(android_vh_subpage_dma_contig_alloc' "$target/include/trace/hooks/mm.h"; then
