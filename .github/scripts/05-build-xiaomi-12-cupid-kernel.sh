@@ -3,22 +3,26 @@ set -euo pipefail
 bash ./build.sh cupid 2>&1 | tee "$GITHUB_WORKSPACE/build-cupid.log"
 
 OUT="$GITHUB_WORKSPACE/src/out/msm-kernel-cupid/gki_kernel/common"
+DEVICE_OUT="$GITHUB_WORKSPACE/src/out/msm-kernel-cupid/msm-kernel"
 COMMON_IMAGE="$OUT/arch/arm64/boot/Image"
 DEVICE_IMAGE="$GITHUB_WORKSPACE/src/device/qcom/cupid-kernel/Image"
 test -s "$OUT/.config" || { echo "ERROR: final GKI .config missing"; exit 1; }
 for key in CONFIG_KASAN_HW_TAGS CONFIG_LTO_CLANG_THIN CONFIG_CFI_CLANG CONFIG_ANDROID_VENDOR_HOOKS; do
-  grep -qx "$key=y" "$OUT/.config" || { echo "ERROR: final config missing $key=y"; exit 1; }
+  grep -qx "$key=y" "$OUT/.config" || { echo "ERROR: final GKI config missing $key=y"; exit 1; }
 done
 
-# Preserve the GKI module/versioning and KMI trimming requirements.
+# KMI trimming and strict symbol comparison belong to the OUTER Cupid
+# msm-kernel build, not the separately built GKI common output.
+test -s "$DEVICE_OUT/.config" || { echo "ERROR: final Cupid device-kernel .config missing"; exit 1; }
 for key in CONFIG_MODULES CONFIG_MODVERSIONS CONFIG_TRIM_UNUSED_KSYMS; do
-  grep -qx "$key=y" "$OUT/.config" || { echo "ERROR: final config missing $key=y"; exit 1; }
+  grep -qx "$key=y" "$DEVICE_OUT/.config" || { echo "ERROR: Cupid device config missing $key=y"; exit 1; }
 done
-grep -Eq '^CONFIG_UNUSED_KSYMS_WHITELIST="[^"]*abi_symbollist\.raw"' "$OUT/.config" || {
-  echo "ERROR: final config is not using the generated KMI whitelist" >&2
+grep -Eq '^CONFIG_UNUSED_KSYMS_WHITELIST="[^"]*abi_symbollist\.raw"' "$DEVICE_OUT/.config" || {
+  echo "ERROR: Cupid device config is not using the generated KMI whitelist" >&2
   exit 1
 }
-test -s "$OUT/abi_symbollist.raw" || { echo "ERROR: flattened KMI symbol list missing"; exit 1; }
+test -s "$DEVICE_OUT/Module.symvers" || { echo "ERROR: Cupid device Module.symvers missing"; exit 1; }
+test -s "$DEVICE_OUT/abi_symbollist.raw" || { echo "ERROR: Cupid device flattened KMI symbol list missing"; exit 1; }
 
 # The pinned comparator is a symbol-name set check (default scope: vmlinux).
 # Require evidence that the strict comparison actually ran in this build.
@@ -37,9 +41,9 @@ fi
 KMI_SYMBOLS="$GITHUB_WORKSPACE/src/kernel_platform/msm-kernel/android/abi_gki_aarch64_qcom"
 test -s "$KMI_SYMBOLS" || { echo "ERROR: pinned Qualcomm GKI KMI symbol list missing"; exit 1; }
 for sym in __cfi_slowpath kasan_flag_enabled __tracepoint_android_vh_subpage_dma_contig_alloc; do
-  grep -qw "$sym" "$OUT/Module.symvers" || { echo "ERROR: $sym missing from Module.symvers"; exit 1; }
+  grep -qw "$sym" "$DEVICE_OUT/Module.symvers" || { echo "ERROR: $sym missing from Cupid device Module.symvers"; exit 1; }
   grep -qw "$sym" "$KMI_SYMBOLS" || { echo "ERROR: $sym missing from pinned Qualcomm KMI symbol list"; exit 1; }
-  grep -qw "$sym" "$OUT/abi_symbollist.raw" || { echo "ERROR: $sym missing from ABI symbol list"; exit 1; }
+  grep -qw "$sym" "$DEVICE_OUT/abi_symbollist.raw" || { echo "ERROR: $sym missing from Cupid device ABI symbol list"; exit 1; }
 done
 
 # Compare every vmlinux export CRC with the pinned ABI XML. This is a

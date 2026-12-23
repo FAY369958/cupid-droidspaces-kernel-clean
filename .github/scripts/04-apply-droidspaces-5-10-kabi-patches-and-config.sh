@@ -103,4 +103,26 @@ append_cmd POST_DEFCONFIG_CMDS 'apply_cupid_droidspaces_config'
 path.write_text(source.replace(anchor, anchor + "\n" + addition, 1))
 PY
 
+# The normal Cupid GKI mixed build sets GKI_BUILD_CONFIG, so the pinned
+# sanity_check_abi() intentionally skips its build_abi-only strict-mode branch.
+# Enable trimming and strict symbol-list comparison for the OUTER msm-kernel
+# device build, which owns the Cupid Module.symvers and final module set.
+python3 - "$MSM_KERNEL_DIR/build.config.msm.gki" <<'PY'
+import pathlib, sys
+path = pathlib.Path(sys.argv[1])
+source = path.read_text()
+anchor = "build_defconfig_fragments\n"
+addition = """
+# Cupid outer device-kernel build: generate abi_symbollist.raw and run the
+# pinned exported-symbol-name comparison against the final device Module.symvers.
+TRIM_NONLISTED_KMI=1
+KMI_SYMBOL_LIST_STRICT_MODE=1
+"""
+if source.count(anchor) != 1:
+    raise SystemExit("ERROR: unexpected pinned build.config.msm.gki tail")
+if "KMI_SYMBOL_LIST_STRICT_MODE=1" in source or "TRIM_NONLISTED_KMI=1" in source:
+    raise SystemExit("ERROR: strict KMI settings already exist; review before patching")
+path.write_text(source.replace(anchor, anchor + addition, 1))
+PY
+
 mkdir -p "$GITHUB_WORKSPACE/src/out/target/product/cupid"

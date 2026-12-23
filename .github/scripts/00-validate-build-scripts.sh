@@ -122,6 +122,26 @@ if missing_workflow:
 if re.search(r"(?m)^\s*push\s*:", workflow_text):
     raise SystemExit("ERROR: kernel build workflow must remain manual-dispatch only")
 
+# The Cupid mixed build skips the upstream build_abi-only strict-mode branch.
+# Assert that the outer msm-kernel config explicitly enables trimming + strict
+# symbol-name comparison, and that build verification checks the outer outputs.
+config_script = path.with_name("04-apply-droidspaces-5-10-kabi-patches-and-config.sh").read_text()
+build_script = path.with_name("05-build-xiaomi-12-cupid-kernel.sh").read_text()
+for marker in ("TRIM_NONLISTED_KMI=1", "KMI_SYMBOL_LIST_STRICT_MODE=1"):
+    if marker not in config_script:
+        raise SystemExit("ERROR: outer Cupid KMI strict configuration missing: " + marker)
+for marker in (
+    'DEVICE_OUT="$GITHUB_WORKSPACE/src/out/msm-kernel-cupid/msm-kernel"',
+    '"$DEVICE_OUT/Module.symvers"',
+    '"$DEVICE_OUT/abi_symbollist.raw"',
+    'KMI_STRICT_CHECK_SCOPE=VMLINUX_ONLY',
+):
+    if marker not in build_script:
+        raise SystemExit("ERROR: Cupid device KMI evidence check missing: " + marker)
+if 'grep -qw "$sym" "$OUT/Module.symvers"' in build_script:
+    raise SystemExit("ERROR: KMI symbols must be checked against the outer device Module.symvers")
+print("CUPID_OUTER_KMI_STRICT_PREFLIGHT=PASS")
+
 print("WORKFLOW_OUTCOME_PREFLIGHT=PASS")
 print("COLLECTOR_EVIDENCE_PREFLIGHT=PASS")
 print("EMBEDDED_PYTHON_SYNTAX=PASS")
