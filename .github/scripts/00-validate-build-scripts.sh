@@ -190,6 +190,36 @@ for marker in (
 ):
     if marker not in package_script:
         raise SystemExit("ERROR: clean-release/device-identity preflight missing: " + marker)
+# Pin the external source revisions used by this build. A moved ref must never
+# silently change the source tree that produces the flashable kernel.
+sync_script = path.with_name("03-sync-xiaomi-sm8450-kernel-source.sh").read_text()
+required_source_pins = [
+    "repo init -u https://github.com/xiaomi-sm8450-kernel/manifest.git -b 7d9349bab4a9ab8b6a4e1eb226a60a46968c6cb7",
+    'test "$(git -C kernel_platform/common rev-parse HEAD)" = "061410a787bbe35cea1e70c63daf597323f8cd2c"',
+    "git -C kernel_platform/msm-kernel checkout 21035f5aafbbfd2f59b596e008d78b3f3c767709",
+    "git -C kernel_platform/build checkout 8488cc7b670607aa652310cf8eac6a92047b77f1",
+    "git -C kernel_platform/script checkout 0e02eb51742f88a14153c1193f47b3ec1f8172fa",
+]
+missing_pins = [item for item in required_source_pins if item not in sync_script]
+if missing_pins:
+    raise SystemExit("ERROR: pinned source revision contract missing: " + ", ".join(missing_pins))
+
+patch_script = path.with_name("04-apply-droidspaces-5-10-kabi-patches-and-config.sh").read_text()
+if "0595f961392fe755ef0da6dacc592064d41cc3a7" not in patch_script:
+    raise SystemExit("ERROR: Droidspaces patch source revision is not pinned")
+if 'git -C /tmp/Droidspaces-OSS checkout 0595f961392fe755ef0da6dacc592064d41cc3a7' not in patch_script:
+    raise SystemExit("ERROR: Droidspaces checkout does not enforce the pinned revision")
+
+# Keep the build explicitly manual and constrained to main; no automatic
+# source-push or scheduled invocation may start an expensive kernel build.
+if "workflow_dispatch:" not in workflow_text:
+    raise SystemExit("ERROR: manual workflow_dispatch trigger missing")
+if "if: github.ref == 'refs/heads/main'" not in workflow_text:
+    raise SystemExit("ERROR: build job is not restricted to main")
+for forbidden_trigger in ("push:", "pull_request:", "schedule:"):
+    if re.search(r"(?m)^\s*" + re.escape(forbidden_trigger), workflow_text):
+        raise SystemExit("ERROR: automatic workflow trigger is forbidden: " + forbidden_trigger)
+
 print("CUPID_FINAL_IMAGE_AND_CONFIG_PREFLIGHT=PASS")
 
 print("CUPID_OUTER_KMI_STRICT_PREFLIGHT=PASS")
