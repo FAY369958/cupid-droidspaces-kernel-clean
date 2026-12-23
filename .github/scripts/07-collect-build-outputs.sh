@@ -40,7 +40,8 @@ mkdir -p "$GITHUB_WORKSPACE/artifact-summary"
          -o -name 'modules.softdep' -o -name 'modules.builtin' \
          -o -name 'modules.builtin.modinfo' -o -name 'vendor_dlkm.modules.load' \
          -o -name 'modules.blocklist' -o -name 'modules.options' \
-         -o -name 'modules.symbols' \) -print0
+         -o -name 'modules.symbols' -o -name 'modules.devname' \
+         -o -name 'modules.builtin.alias' -o -name 'vendor_dlkm.modules.blocklist' \) -print0
   done | while IFS= read -r -d '' f; do
     rel=$(printf '%s' "$f" | sed "s#^$SRCROOT/##")
     dest="$MODULE_AUDIT/$rel"
@@ -54,7 +55,7 @@ mkdir -p "$GITHUB_WORKSPACE/artifact-summary"
     meta_count=$(find "$MODULE_AUDIT" -type f \
       \( -name '.config' -o -name 'Module.symvers' -o -name 'modules.order' \
          -o -name 'modules.load' -o -name 'modules.dep' -o -name 'modules.alias' \
-         -o -name 'vendor_dlkm.modules.load' \) | wc -l)
+         -o -name 'vendor_dlkm.modules.load' -o -name 'vendor_dlkm.modules.blocklist' \) | wc -l)
     echo "KO_COUNT=$ko_count"
     echo "CORE_METADATA_COUNT=$meta_count"
     if [ "$ko_count" -eq 0 ]; then
