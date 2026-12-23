@@ -1,21 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
-IMAGE=""
-for candidate in \
-  "$GITHUB_WORKSPACE/src/device/qcom/cupid-kernel/Image" \
-  "$GITHUB_WORKSPACE/src/out/msm-kernel-cupid/gki_kernel/common/arch/arm64/boot/Image" \
-  "$GITHUB_WORKSPACE/src/out/msm-kernel-cupid/arch/arm64/boot/Image"; do
-  if [ -s "$candidate" ]; then IMAGE="$candidate"; break; fi
-done
-if [ -z "$IMAGE" ]; then
-  IMAGE="$(find "$GITHUB_WORKSPACE/src/device/qcom/cupid-kernel" "$GITHUB_WORKSPACE/src/out/msm-kernel-cupid/arch/arm64/boot" -type f \
-    -name 'Image' -size +10M -print -quit 2>/dev/null)"
-fi
-test -n "$IMAGE" && test -s "$IMAGE" || { echo "ERROR: uncompressed cupid kernel Image not found; refusing to package a compressed or unrelated kernel file"; exit 1; }
-case "$IMAGE" in
-  "$GITHUB_WORKSPACE/src/device/qcom/cupid-kernel/Image"|"$GITHUB_WORKSPACE/src/out/msm-kernel-cupid/gki_kernel/common/arch/arm64/boot/Image"|"$GITHUB_WORKSPACE/src/out/msm-kernel-cupid/arch/arm64/boot/Image") ;;
-  *) echo "ERROR: kernel image path is outside the approved cupid output locations"; exit 1 ;;
-esac
+# Package only the final Cupid device Image copied from the verified
+# parent DIST_DIR by prepare_vendor.sh. Never fall back to the GKI child Image.
+IMAGE="$GITHUB_WORKSPACE/src/device/qcom/cupid-kernel/Image"
+FINAL_DIST_IMAGE="$GITHUB_WORKSPACE/src/out/msm-kernel-cupid/dist/Image"
+test -s "$IMAGE" || { echo "ERROR: final Cupid device Image missing; refusing GKI-child or unrelated fallback"; exit 1; }
+test -s "$FINAL_DIST_IMAGE" || { echo "ERROR: final Cupid DIST_DIR/Image missing"; exit 1; }
+cmp -s "$IMAGE" "$FINAL_DIST_IMAGE" || { echo "ERROR: device Image differs from final Cupid DIST_DIR/Image"; exit 1; }
 echo "Verified target output: $IMAGE"
 file "$IMAGE"
 sha256sum "$IMAGE"

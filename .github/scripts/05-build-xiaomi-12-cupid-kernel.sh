@@ -5,6 +5,7 @@ bash ./build.sh cupid 2>&1 | tee "$GITHUB_WORKSPACE/build-cupid.log"
 OUT="$GITHUB_WORKSPACE/src/out/msm-kernel-cupid/gki_kernel/common"
 DEVICE_OUT="$GITHUB_WORKSPACE/src/out/msm-kernel-cupid/msm-kernel"
 COMMON_IMAGE="$OUT/arch/arm64/boot/Image"
+FINAL_DIST_IMAGE="$GITHUB_WORKSPACE/src/out/msm-kernel-cupid/dist/Image"
 DEVICE_IMAGE="$GITHUB_WORKSPACE/src/device/qcom/cupid-kernel/Image"
 test -s "$OUT/.config" || { echo "ERROR: final GKI .config missing"; exit 1; }
 for key in CONFIG_KASAN_HW_TAGS CONFIG_LTO_CLANG_THIN CONFIG_CFI_CLANG CONFIG_ANDROID_VENDOR_HOOKS; do
@@ -53,8 +54,10 @@ ABI_CRC_REPORT="$GITHUB_WORKSPACE/artifact-summary/GKI-ABI-CRC-CHECK.txt"
 python3 "$GITHUB_WORKSPACE/.github/scripts/08-check-gki-abi-crcs.py" --abi-xml "$ABI_XML" --module-symvers "$OUT/Module.symvers" --report "$ABI_CRC_REPORT"
 
 test -s "$COMMON_IMAGE" || { echo "ERROR: final GKI Image missing"; exit 1; }
+test -s "$FINAL_DIST_IMAGE" || { echo "ERROR: final Cupid DIST_DIR Image missing"; exit 1; }
 test -s "$DEVICE_IMAGE" || { echo "ERROR: Cupid device Image missing"; exit 1; }
-cmp -s "$COMMON_IMAGE" "$DEVICE_IMAGE" || { echo "ERROR: Cupid Image differs from verified GKI Image"; exit 1; }
+cmp -s "$COMMON_IMAGE" "$FINAL_DIST_IMAGE" || { echo "ERROR: final Cupid DIST_DIR Image differs from verified GKI Image"; exit 1; }
+cmp -s "$FINAL_DIST_IMAGE" "$DEVICE_IMAGE" || { echo "ERROR: Cupid device Image differs from final DIST_DIR Image"; exit 1; }
 mkdir -p "$GITHUB_WORKSPACE/artifact-summary"
 {
   echo "KMI_STRICT_SYMBOL_LIST_CHECK=PASS"

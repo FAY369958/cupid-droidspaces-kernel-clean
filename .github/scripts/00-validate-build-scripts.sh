@@ -146,6 +146,29 @@ if 'grep -w "$sym" "$DEVICE_OUT/Module.symvers"' not in collector:
     raise SystemExit("ERROR: collector KMI evidence must use outer Cupid device Module.symvers")
 if 'grep -w "$sym" "$DEVICE_OUT/abi_symbollist.raw"' not in collector:
     raise SystemExit("ERROR: collector KMI evidence must use outer Cupid device abi_symbollist.raw")
+# The flashable ZIP must use only the final device Image, cross-checked
+# against the parent DIST_DIR output; no GKI-child or recursive fallback.
+package_script = path.with_name("06-package-anykernel3-flashable-kernel-zip.sh").read_text()
+build_script = path.with_name("05-build-xiaomi-12-cupid-kernel.sh").read_text()
+for marker in (
+    'IMAGE="$GITHUB_WORKSPACE/src/device/qcom/cupid-kernel/Image"',
+    'FINAL_DIST_IMAGE="$GITHUB_WORKSPACE/src/out/msm-kernel-cupid/dist/Image"',
+    'cmp -s "$IMAGE" "$FINAL_DIST_IMAGE"',
+):
+    if marker not in package_script:
+        raise SystemExit("ERROR: AnyKernel package source contract missing: " + marker)
+if "gki_kernel/common/arch/arm64/boot/Image" in package_script or 'find "$GITHUB_WORKSPACE/src/device/qcom/cupid-kernel"' in package_script:
+    raise SystemExit("ERROR: AnyKernel package must not fall back to a GKI child or recursive Image search")
+for marker in (
+    'cmp -s "$COMMON_IMAGE" "$FINAL_DIST_IMAGE"',
+    'cmp -s "$FINAL_DIST_IMAGE" "$DEVICE_IMAGE"',
+):
+    if marker not in build_script:
+        raise SystemExit("ERROR: final kernel Image chain verification missing: " + marker)
+if 'KERNEL-ABI-CONFIG.txt' in collector and ' "$DEVICE_OUT/.config"' not in collector:
+    raise SystemExit("ERROR: KERNEL-ABI-CONFIG evidence must be read from Cupid device .config")
+print("CUPID_FINAL_IMAGE_AND_CONFIG_PREFLIGHT=PASS")
+
 print("CUPID_OUTER_KMI_STRICT_PREFLIGHT=PASS")
 
 print("WORKFLOW_OUTCOME_PREFLIGHT=PASS")
