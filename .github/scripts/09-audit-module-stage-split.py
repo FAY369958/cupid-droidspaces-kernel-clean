@@ -105,7 +105,10 @@ else:
             if values:
                 lines.append(label + "=" + ",".join(values))
         copy_fail = bool(first_missing_copy or first_extra_copy or vendor_missing_copy or vendor_extra_copy)
-        lines.append("COPIED_OUTPUT_STATUS=" + ("FAIL_REVIEW_REQUIRED" if copy_fail else "PASS_COPIED_FILES_MATCH"))
+        if copy_fail:
+            lines.append("COPIED_OUTPUT_STATUS=FAIL_REVIEW_REQUIRED")
+        else:
+            lines.append("COPIED_OUTPUT_STATUS=PASS_COPIED_FILES_MATCH")
 
 report.parent.mkdir(parents=True, exist_ok=True)
 report.write_text("\n".join(lines) + "\n")
