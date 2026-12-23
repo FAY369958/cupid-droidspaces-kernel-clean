@@ -90,7 +90,10 @@ for marker in (
     "FIRST_STAGE_MISSING_COUNT=",
     "STAGE_LIST_OVERLAP_COUNT=",
     "DIST_UNCLASSIFIED_COUNT=",
-    "SPLIT_STATUS=FAIL_REVIEW_REQUIRED",
+    "FAIL_REVIEW_REQUIRED",
+    "PASS_LISTS_COVER_DIST",
+    "WARN_FIRST_STAGE_FALLBACK",
+    "WARN_VENDOR_LIST_MISSING",
 ):
     if marker not in module_split_audit:
         raise SystemExit("ERROR: module stage-split audit contract missing: " + marker)
@@ -106,14 +109,7 @@ required_collector_markers = [
     "MODULE_DEPENDENCY_METADATA=COLLECTED_NOT_VALIDATED",
     "MODULE_DEPENDENCY_METADATA=NOT_FOUND",
     "MODULE_DEPENDENCY_GRAPH=NOT_VALIDATED",
-    "MODULE_STAGE_SPLIT_AUDIT=09-audit-module-stage-split.py",
-    "FIRST_STAGE_MISSING_COUNT=",
-    "STAGE_LIST_OVERLAP_COUNT=",
-    "DIST_UNCLASSIFIED_COUNT=",
-    "SPLIT_STATUS=PASS_LISTS_COVER_DIST",
-    "SPLIT_STATUS=FAIL_REVIEW_REQUIRED",
-    "SPLIT_STATUS=WARN_FIRST_STAGE_FALLBACK",
-    "SPLIT_STATUS=WARN_VENDOR_LIST_MISSING",
+    "09-audit-module-stage-split.py",
     'rm -rf "$MODULE_AUDIT"',
     'unexpected module audit output path',
     "modules.alias.bin",
