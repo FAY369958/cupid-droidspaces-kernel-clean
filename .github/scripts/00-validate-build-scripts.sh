@@ -87,9 +87,8 @@ if missing_installer:
 collector = pathlib.Path(sys.argv[1]).with_name("07-collect-build-outputs.sh").read_text()
 required_collector_markers = [
     "abi_symbollist.raw",
-    "device-Module.symvers",
-    "device-abi_symbollist.raw",
-    "gki-common-Module.symvers",
+    'cp "$OUT/$f" "$GITHUB_WORKSPACE/artifact-summary/gki-common-$f"',
+    'cp "$DEVICE_OUT/$f" "$GITHUB_WORKSPACE/artifact-summary/device-$f"',
     "abi_gki_aarch64_qcom",
     "modules.dep.bin",
     "modules.alias.bin",
