@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
+set -euo pipefail
 mkdir -p "$GITHUB_WORKSPACE/artifact-summary"
 {
   OUT="$GITHUB_WORKSPACE/src/out/msm-kernel-cupid/gki_kernel/common"
+  SRCROOT="$GITHUB_WORKSPACE/src"
+  ARTIFACT_SUMMARY="$GITHUB_WORKSPACE/artifact-summary"
+  BUILD_LOG="$GITHUB_WORKSPACE/build-cupid.log"
   if [ -s "$OUT/arch/arm64/boot/Image" ]; then
     cp "$OUT/arch/arm64/boot/Image" "$GITHUB_WORKSPACE/artifact-summary/Image-gki-common-NOT-FLASHABLE"
     sha256sum "$OUT/arch/arm64/boot/Image" > "$GITHUB_WORKSPACE/artifact-summary/Image-gki-common.sha256"
@@ -11,10 +15,10 @@ mkdir -p "$GITHUB_WORKSPACE/artifact-summary"
   done
   if [ -s "$OUT/.config" ]; then
     cp "$OUT/.config" "$GITHUB_WORKSPACE/artifact-summary/kernel.config.txt"
-    grep -E '^(CONFIG_(CFI|CFI_CLANG|CFI_PERMISSIVE|LTO_CLANG|LTO_CLANG_THIN|KASAN|KASAN_GENERIC|KASAN_HW_TAGS|KASAN_INLINE|KASAN_OUTLINE|KASAN_SW_TAGS|MODULES|TRIM_UNUSED_KSYMS|UNUSED_KSYMS_WHITELIST|DEBUG_INFO|NAMESPACES|SYSVIPC|POSIX_MQUEUE|IPC_NS|PID_NS|DEVTMPFS|NETFILTER_XT_MATCH_ADDRTYPE|ANDROID_VENDOR_HOOKS)=|# CONFIG_(CFI|CFI_CLANG|CFI_PERMISSIVE|LTO_CLANG|LTO_CLANG_THIN|KASAN|KASAN_GENERIC|KASAN_HW_TAGS|KASAN_INLINE|KASAN_OUTLINE|KASAN_SW_TAGS|TRIM_UNUSED_KSYMS|DEBUG_INFO) is not set)' "$OUT/.config" > "$GITHUB_WORKSPACE/artifact-summary/KERNEL-ABI-CONFIG.txt" || true
+    grep -E '^(CONFIG_(CFI|CFI_CLANG|CFI_PERMISSIVE|LTO_CLANG|LTO_CLANG_THIN|KASAN|KASAN_GENERIC|KASAN_HW_TAGS|KASAN_INLINE|KASAN_OUTLINE|KASAN_SW_TAGS|MODULES|MODVERSIONS|TRIM_UNUSED_KSYMS|UNUSED_KSYMS_WHITELIST|DEBUG_INFO|NAMESPACES|SYSVIPC|POSIX_MQUEUE|IPC_NS|PID_NS|DEVTMPFS|NETFILTER_XT_MATCH_ADDRTYPE|ANDROID_VENDOR_HOOKS)=|# CONFIG_(CFI|CFI_CLANG|CFI_PERMISSIVE|LTO_CLANG|LTO_CLANG_THIN|KASAN|KASAN_GENERIC|KASAN_HW_TAGS|KASAN_INLINE|KASAN_OUTLINE|KASAN_SW_TAGS|TRIM_UNUSED_KSYMS|DEBUG_INFO) is not set)' "$OUT/.config" > "$GITHUB_WORKSPACE/artifact-summary/KERNEL-ABI-CONFIG.txt" || true
   fi
   {
-    for sym in __cfi_slowpath kasan_flag_enabled; do
+    for sym in __cfi_slowpath kasan_flag_enabled __tracepoint_android_vh_subpage_dma_contig_alloc; do
       echo "===== $sym ====="
       grep -w "$sym" "$OUT/Module.symvers" || echo "NOT PRESENT IN Module.symvers"
       grep -w "$sym" "$OUT/abi_symbollist.raw" || echo "NOT PRESENT IN abi_symbollist.raw"
@@ -23,6 +27,70 @@ mkdir -p "$GITHUB_WORKSPACE/artifact-summary"
   if [ -s "$GITHUB_WORKSPACE/src/out/msm-kernel-cupid/gki_kernel/dist/abi_symbollist" ]; then
     cp "$GITHUB_WORKSPACE/src/out/msm-kernel-cupid/gki_kernel/dist/abi_symbollist" "$GITHUB_WORKSPACE/artifact-summary/abi_symbollist-source"
   fi
+
+  # Preserve ABI inputs and build outputs as separate evidence; abi.xml copied
+  # by build.sh is a baseline, not a newly generated ABI dump.
+  ABI_AUDIT="$ARTIFACT_SUMMARY/abi-evidence"
+  mkdir -p "$ABI_AUDIT"
+  for entry in \
+    "gki:$SRCROOT/out/msm-kernel-cupid/gki_kernel/dist" \
+    "device:$SRCROOT/out/msm-kernel-cupid/dist"; do
+    label="${entry%%:*}"
+    dist="${entry#*:}"
+    [ -d "$dist" ] || continue
+    for f in abi.xml abi.prop abi_symbollist abi.report abi.report.short; do
+      if [ -s "$dist/$f" ]; then
+        cp -p "$dist/$f" "$ABI_AUDIT/${label}-${f}"
+      fi
+    done
+  done
+
+  # Record module post-processing warnings without hiding them in the full log.
+  MODPOST_WARNINGS="$ARTIFACT_SUMMARY/MODPOST-WARNINGS.txt"
+  if [ -s "$BUILD_LOG" ]; then
+    grep -F "WARNING: modpost:" "$BUILD_LOG" | sort -u > "$MODPOST_WARNINGS" || true
+    modpost_warning_occurrences=$(grep -Fc "WARNING: modpost:" "$BUILD_LOG" || true)
+  else
+    : > "$MODPOST_WARNINGS"
+    modpost_warning_occurrences=0
+  fi
+  modpost_warning_unique=$(wc -l < "$MODPOST_WARNINGS" | tr -d ' ')
+
+  {
+    if [ -s "$ARTIFACT_SUMMARY/KMI-STRICT-CHECK.txt" ]; then
+      cat "$ARTIFACT_SUMMARY/KMI-STRICT-CHECK.txt"
+    elif [ -s "$BUILD_LOG" ] && grep -Fq "/build/abi/compare_to_symbol_list" "$BUILD_LOG"; then
+      echo "KMI_STRICT_SYMBOL_LIST_CHECK=EXECUTED"
+      echo "KMI_STRICT_CHECK_SCOPE=VMLINUX_DEFAULT_SCOPE"
+      echo "KMI_STRICT_CHECK_TYPE=EXPORTED_SYMBOL_NAME_SET_ONLY"
+    else
+      echo "KMI_STRICT_SYMBOL_LIST_CHECK=WARN_NOT_CONFIRMED"
+    fi
+    if grep -Eq '(^|[[:space:]/])build_abi\.sh([[:space:]]|$)' "$BUILD_LOG" 2>/dev/null; then
+      echo "FULL_ABI_DUMP_DIFF=BUILD_ABI_SCRIPT_SEEN"
+    else
+      echo "FULL_ABI_DUMP_DIFF=NOT_RUN_BY_CURRENT_WORKFLOW"
+    fi
+    if [ -s "$ARTIFACT_SUMMARY/ABI-XML-SOURCE-SYNC.txt" ]; then
+      echo "SOURCE_ABI_XML_SYNC=PASS"
+    else
+      echo "SOURCE_ABI_XML_SYNC=WARN_NO_SYNC_RECORD"
+    fi
+    echo "MODPOST_WARNING_OCCURRENCES=$modpost_warning_occurrences"
+    echo "MODPOST_WARNING_UNIQUE_LINES=$modpost_warning_unique"
+    if [ "$modpost_warning_occurrences" -gt 0 ]; then
+      echo "MODPOST_STATUS=WARN"
+    else
+      echo "MODPOST_STATUS=PASS_NO_WARNINGS"
+    fi
+    if [ -s "$BUILD_LOG" ] && grep -Fq "has no CRC!" "$BUILD_LOG"; then
+      echo "MODPOST_NO_CRC_STATUS=WARN"
+    else
+      echo "MODPOST_NO_CRC_STATUS=NO_NO_CRC_WARNING_SEEN"
+    fi
+    echo "STOCK_VENDOR_MODULE_ABI=NOT_VERIFIED"
+    echo "NOTE=KMI symbol-list comparison checks exported symbol names; it is not a CRC/type-layout ABI dump comparison."
+  } > "$ARTIFACT_SUMMARY/ABI-VERIFICATION-STATUS.txt"
   # Preserve device-side module build evidence for review. This is audit-only:
   # it does not install modules or alter the flashable AnyKernel package.
   SRCROOT="$GITHUB_WORKSPACE/src"
@@ -74,6 +142,14 @@ mkdir -p "$GITHUB_WORKSPACE/artifact-summary"
          -o -name 'modules.vendor_blocklist.*' \
          -o -name 'vendor_dlkm.modules.load' -o -name 'vendor_dlkm.modules.blocklist' \) | wc -l)
     echo "KO_COUNT=$ko_count"
+    dist_ko_count=$(find "$SRCROOT/out/msm-kernel-cupid" -type f -name '*.ko' 2>/dev/null | wc -l || true)
+    dlkm_stage_ko_count=$(find "$SRCROOT/out/target/product/cupid/obj/DLKM_OBJ/kernel_platform" -type f -name '*.ko' 2>/dev/null | wc -l || true)
+    first_stage_ko_count=$(find "$SRCROOT/device/qcom/cupid-kernel" -maxdepth 1 -type f -name '*.ko' 2>/dev/null | wc -l || true)
+    vendor_dlkm_ko_count=$(find "$SRCROOT/device/qcom/cupid-kernel/vendor_dlkm" -type f -name '*.ko' 2>/dev/null | wc -l || true)
+    echo "BUILD_DIST_KO_COUNT=$dist_ko_count"
+    echo "DLKM_STAGING_KO_COUNT=$dlkm_stage_ko_count"
+    echo "DEVICE_FIRST_STAGE_KO_COUNT=$first_stage_ko_count"
+    echo "DEVICE_VENDOR_DLKM_KO_COUNT=$vendor_dlkm_ko_count"
     echo "CORE_METADATA_COUNT=$meta_count"
     if [ "$ko_count" -eq 0 ]; then
       echo "STATUS=WARN_NO_DEVICE_MODULES_FOUND"

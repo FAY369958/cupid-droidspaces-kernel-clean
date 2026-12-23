@@ -52,6 +52,16 @@ fi
 echo "CUPID_SUBPAGE_DMA_HOOK_BOTH_TREES=PASS"
 echo "CUPID_GKI_ABI_XML_SYNC=PASS"
 
+# Preserve source-level ABI sync evidence in the downloadable artifact.
+ABI_EVIDENCE_DIR="$GITHUB_WORKSPACE/artifact-summary"
+mkdir -p "$ABI_EVIDENCE_DIR"
+{
+  echo "SOURCE_ABI_XML_SYNC=PASS"
+  echo "SOURCE_ABI_XML_IDENTICAL=YES"
+  echo "COMMON_ABI_XML_SHA256=$(sha256sum "$KERNEL_DIR/android/abi_gki_aarch64.xml" | awk '{print $1}')"
+  echo "MSM_KERNEL_ABI_XML_SHA256=$(sha256sum "$MSM_KERNEL_DIR/android/abi_gki_aarch64.xml" | awk '{print $1}')"
+} > "$ABI_EVIDENCE_DIR/ABI-XML-SOURCE-SYNC.txt"
+
 
 # Keep upstream gki_defconfig byte-for-byte intact: Xiaomi's
 # check_defconfig compares savedefconfig against this source file.
