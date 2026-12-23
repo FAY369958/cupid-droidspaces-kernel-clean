@@ -77,6 +77,15 @@ mkdir -p "$GITHUB_WORKSPACE/artifact-summary"
     else
       echo "KMI_STRICT_SYMBOL_LIST_CHECK=WARN_NOT_CONFIRMED"
     fi
+    if [ -s "$ARTIFACT_SUMMARY/GKI-ABI-CRC-CHECK.txt" ] && grep -qx 'STATUS=PASS' "$ARTIFACT_SUMMARY/GKI-ABI-CRC-CHECK.txt"; then
+      echo "GKI_ABI_CRC_CHECK=PASS"
+    elif [ -s "$ARTIFACT_SUMMARY/GKI-ABI-CRC-CHECK.txt" ] && grep -qx 'STATUS=FAIL' "$ARTIFACT_SUMMARY/GKI-ABI-CRC-CHECK.txt"; then
+      echo "GKI_ABI_CRC_CHECK=FAIL"
+    elif [ -s "$ARTIFACT_SUMMARY/GKI-ABI-CRC-CHECK.txt" ] && grep -qx 'STATUS=ERROR' "$ARTIFACT_SUMMARY/GKI-ABI-CRC-CHECK.txt"; then
+      echo "GKI_ABI_CRC_CHECK=ERROR"
+    else
+      echo "GKI_ABI_CRC_CHECK=NOT_VERIFIED"
+    fi
     if [ ! -s "$BUILD_LOG" ]; then
       echo "FULL_ABI_DUMP_DIFF=BUILD_LOG_MISSING"
     elif grep -Eq '(^|[[:space:]/])build_abi\.sh([[:space:]]|$)' "$BUILD_LOG"; then
@@ -117,7 +126,7 @@ mkdir -p "$GITHUB_WORKSPACE/artifact-summary"
       echo "DEPMOD_UNKNOWN_SYMBOL_DIAGNOSTIC=BUILD_LOG_MISSING"
     fi
     echo "STOCK_VENDOR_MODULE_ABI=NOT_VERIFIED"
-    echo "NOTE=KMI symbol-list comparison checks exported symbol names; it is not a CRC/type-layout ABI dump comparison."
+    echo "NOTE=KMI strict mode checks vmlinux exported names; the separate CRC check verifies vmlinux export CRCs; full ABI type-layout diff remains unrun."
   } > "$ARTIFACT_SUMMARY/ABI-VERIFICATION-STATUS.txt"
   # Preserve device-side module build evidence for review. This is audit-only:
   # it does not install modules or alter the flashable AnyKernel package.

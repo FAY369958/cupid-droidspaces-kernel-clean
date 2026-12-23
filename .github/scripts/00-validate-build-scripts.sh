@@ -95,6 +95,8 @@ required_collector_markers = [
     "DEPMOD_UNKNOWN_SYMBOL_DIAGNOSTIC=NOT_REPORTED",
     "MODPOST_STATUS=NO_WARNINGS_SEEN_IN_LOG",
     "STOCK_VENDOR_MODULE_ABI=NOT_VERIFIED",
+    "GKI-ABI-CRC-CHECK.txt",
+    "GKI_ABI_CRC_CHECK=PASS",
 ]
 missing = [item for item in required_collector_markers if item not in collector]
 if missing:
@@ -123,7 +125,14 @@ if re.search(r"(?m)^\s*push\s*:", workflow_text):
 print("WORKFLOW_OUTCOME_PREFLIGHT=PASS")
 print("COLLECTOR_EVIDENCE_PREFLIGHT=PASS")
 print("EMBEDDED_PYTHON_SYNTAX=PASS")
+crc_checker = path.with_name("08-check-gki-abi-crcs.py")
+try:
+    ast.parse(crc_checker.read_text(), filename=str(crc_checker))
+except SyntaxError as exc:
+    raise SystemExit(f"ERROR: ABI CRC checker syntax: {exc}")
+
 print("GENERATED_FLASH_BOOT_QUOTE=PASS")
+print("ABI_CRC_CHECKER_SYNTAX=PASS")
 PY
 
 echo "BUILD_SCRIPT_PREFLIGHT=PASS"

@@ -41,6 +41,13 @@ for sym in __cfi_slowpath kasan_flag_enabled __tracepoint_android_vh_subpage_dma
   grep -qw "$sym" "$KMI_SYMBOLS" || { echo "ERROR: $sym missing from pinned Qualcomm KMI symbol list"; exit 1; }
   grep -qw "$sym" "$OUT/abi_symbollist.raw" || { echo "ERROR: $sym missing from ABI symbol list"; exit 1; }
 done
+
+# Compare every vmlinux export CRC with the pinned ABI XML. This is a
+# lightweight post-build ABI check; it does not require another kernel build.
+ABI_XML="$GITHUB_WORKSPACE/src/kernel_platform/common/android/abi_gki_aarch64.xml"
+ABI_CRC_REPORT="$GITHUB_WORKSPACE/artifact-summary/GKI-ABI-CRC-CHECK.txt"
+python3 "$GITHUB_WORKSPACE/.github/scripts/08-check-gki-abi-crcs.py" --abi-xml "$ABI_XML" --module-symvers "$OUT/Module.symvers" --report "$ABI_CRC_REPORT"
+
 test -s "$COMMON_IMAGE" || { echo "ERROR: final GKI Image missing"; exit 1; }
 test -s "$DEVICE_IMAGE" || { echo "ERROR: Cupid device Image missing"; exit 1; }
 cmp -s "$COMMON_IMAGE" "$DEVICE_IMAGE" || { echo "ERROR: Cupid Image differs from verified GKI Image"; exit 1; }
