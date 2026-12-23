@@ -94,6 +94,8 @@ for marker in (
     "PASS_LISTS_COVER_DIST",
     "WARN_FIRST_STAGE_FALLBACK",
     "WARN_VENDOR_LIST_MISSING",
+    "SOURCE_MODULE_POLICY=FOUND",
+    "SOURCE_POLICY_FIRST_STAGE_MISMATCH_COUNT=",
 ):
     if marker not in module_split_audit:
         raise SystemExit("ERROR: module stage-split audit contract missing: " + marker)

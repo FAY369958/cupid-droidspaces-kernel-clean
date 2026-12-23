@@ -7,6 +7,7 @@ import sys
 dist = Path(sys.argv[1])
 report = Path(sys.argv[2])
 device_out = Path(sys.argv[3]) if len(sys.argv) > 3 else None
+source_list = Path(sys.argv[4]) if len(sys.argv) > 4 else None
 lines = ["Module stage split audit (read-only)."]
 
 def read_names(path):
@@ -52,6 +53,23 @@ else:
         if first_missing:
             lines.append("FIRST_STAGE_MISSING=" + ",".join(first_missing))
 
+    # Compare generated first-stage modules with the pinned Cupid source policy.
+    # Source-list entries absent from dist may be trimmed or built-in.
+    if source_list is not None and source_list.is_file():
+        source_policy = set(read_names(source_list))
+        source_expected_first = source_policy & dist_names
+        source_policy_mismatch = sorted(source_expected_first ^ expected_first)
+        lines += [
+            "SOURCE_MODULE_POLICY=FOUND",
+            f"SOURCE_POLICY_EXPECTED_FIRST_STAGE_COUNT={len(source_expected_first)}",
+            f"SOURCE_POLICY_FIRST_STAGE_MISMATCH_COUNT={len(source_policy_mismatch)}",
+        ]
+        if source_policy_mismatch:
+            lines.append("SOURCE_POLICY_FIRST_STAGE_MISMATCH=" + ",".join(source_policy_mismatch))
+    else:
+        source_policy_mismatch = []
+        lines.append("SOURCE_MODULE_POLICY=NOT_FOUND_NOT_VALIDATED")
+
     expected_vendor = dist_names - expected_first
     if vendor_file.is_file():
         vendor = read_names(vendor_file)
@@ -77,7 +95,7 @@ else:
                   f"VENDOR_LIST_COMPLEMENT_MISMATCH_COUNT={len(vendor_mismatch)}"]
 
     split_fail = bool(first_missing or first_ambiguous or ambiguous or vendor_missing or overlap
-                      or unclassified or vendor_mismatch)
+                      or unclassified or vendor_mismatch or source_policy_mismatch)
     lines.append("SPLIT_STATUS=" + ("FAIL_REVIEW_REQUIRED" if split_fail else "PASS_LISTS_COVER_DIST"))
 
     # prepare_vendor.sh copies first-stage modules to device_out/*.ko and the
