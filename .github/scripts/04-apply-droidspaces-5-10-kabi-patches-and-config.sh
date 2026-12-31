@@ -75,13 +75,17 @@ function apply_cupid_droidspaces_config() {
     --enable DEVTMPFS \
     --enable NETFILTER_XT_MATCH_ADDRTYPE \
     --enable KASAN_HW_TAGS \
+    --enable MACVLAN \
+    --enable IP6_NF_NAT \
+    --enable IP6_NF_TARGET_MASQUERADE \
+    --enable USER_NS \
     --disable LOCALVERSION_AUTO \
     --set-str LOCALVERSION ""
   (
     cd "${ROOT_DIR}/${KERNEL_DIR}"
     make "${TOOL_ARGS[@]}" O="${OUT_DIR}" "${MAKE_ARGS[@]}" olddefconfig
   )
-  for key in CONFIG_NAMESPACES CONFIG_SYSVIPC CONFIG_POSIX_MQUEUE CONFIG_IPC_NS CONFIG_PID_NS CONFIG_DEVTMPFS CONFIG_NETFILTER_XT_MATCH_ADDRTYPE CONFIG_KASAN_HW_TAGS; do
+  for key in CONFIG_NAMESPACES CONFIG_SYSVIPC CONFIG_POSIX_MQUEUE CONFIG_IPC_NS CONFIG_PID_NS CONFIG_DEVTMPFS CONFIG_NETFILTER_XT_MATCH_ADDRTYPE CONFIG_KASAN_HW_TAGS CONFIG_MACVLAN CONFIG_IP6_NF_NAT CONFIG_IP6_NF_TARGET_MASQUERADE CONFIG_USER_NS; do
     grep -qx "${key}=y" "${OUT_DIR}/.config" || {
       echo "ERROR: Kconfig did not retain ${key}=y" >&2
       return 1
