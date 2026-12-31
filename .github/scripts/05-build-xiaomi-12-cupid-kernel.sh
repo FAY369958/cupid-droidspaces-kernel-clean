@@ -33,7 +33,7 @@ export MAKEFLAGS="-j$BUILD_JOBS"
 echo "BUILD_PARALLEL_JOBS=$BUILD_JOBS"
 
 EXPECTED_KERNELRELEASE="5.10.43-android12-9-gb8e472053352-ab8059253"
-export LOCALVERSION="-android12-9-gb8e472053352-ab8059253"
+export LOCALVERSION="-gb8e472053352-ab8059253"
 # build.sh runs the GKI build in a clean environment; GKI_ variables are
 # forwarded by the pinned Android build driver with the prefix removed.
 export GKI_LOCALVERSION="$LOCALVERSION"
