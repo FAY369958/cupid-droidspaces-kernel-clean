@@ -43,10 +43,17 @@ bash ./build.sh cupid 2>&1 | tee "$GITHUB_WORKSPACE/build-cupid.log"
 
 OUT="$GITHUB_WORKSPACE/src/out/msm-kernel-cupid/gki_kernel/common"
 COMMON_KERNEL="$GITHUB_WORKSPACE/src/kernel_platform/common"
-ACTUAL_KERNELRELEASE="$(make -s -C "$COMMON_KERNEL" O="$OUT" kernelrelease LOCALVERSION="$LOCALVERSION")"
+ACTUAL_KERNELRELEASE="$(make -s -C "$COMMON_KERNEL" O="$OUT" kernelrelease)"
+BUILT_KERNELRELEASE_FILE="$OUT/include/config/kernel.release"
+test -s "$BUILT_KERNELRELEASE_FILE" || {
+  echo "ERROR: built kernel.release record is missing: $BUILT_KERNELRELEASE_FILE" >&2
+  exit 1
+}
+BUILT_KERNELRELEASE="$(cat "$BUILT_KERNELRELEASE_FILE")"
 echo "ACTUAL_KERNELRELEASE=$ACTUAL_KERNELRELEASE"
-if [ "$ACTUAL_KERNELRELEASE" != "$EXPECTED_KERNELRELEASE" ]; then
-  echo "ERROR: kernelrelease mismatch; refusing to package a kernel with the wrong release string." >&2
+echo "BUILT_KERNELRELEASE=$BUILT_KERNELRELEASE"
+if [ "$ACTUAL_KERNELRELEASE" != "$EXPECTED_KERNELRELEASE" ] || [ "$BUILT_KERNELRELEASE" != "$EXPECTED_KERNELRELEASE" ]; then
+  echo "ERROR: generated or built kernelrelease mismatch; refusing to package a kernel with the wrong release string." >&2
   exit 1
 fi
 echo "KERNELRELEASE_EXACT_MATCH=PASS"
