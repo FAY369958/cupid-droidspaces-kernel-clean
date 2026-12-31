@@ -214,9 +214,45 @@ sh -n "$PKG/anykernel.sh"
 sh -n "$PKG/tools/ak3-core.sh"
 echo "ANYKERNEL_SHELL_SYNTAX=PASS"
 
-mkdir -p "$GITHUB_WORKSPACE/release"
+mkdir -p "$GITHUB_WORKSPACE/release" "$PKG/kernelsu"
+
+# Bundle the exact official KernelSU-Next v3.4.2 LKM for arm64 / Android 12 / 5.10.
+# Keep it as a separate payload: AnyKernel3 remains kernel-only and does not
+# install or load the module (do.modules=0 above).
+KSU_VERSION="v3.4.2"
+KSU_ASSET="aarch64_android12-5.10_kernelsu.ko"
+KSU_URL="https://github.com/KernelSU-Next/KernelSU-Next/releases/download/${KSU_VERSION}/${KSU_ASSET}"
+KSU_SHA256="9978f9f6b791d9cae8ccab204b4084bb5f5cda5e7641c01809429a93f046a970"
+KSU_MODULE="$GITHUB_WORKSPACE/release/kernelsu-aarch64-android12-5.10-v3.4.2.ko"
+curl --fail --location --retry 3 --retry-delay 2 --output "$KSU_MODULE" "$KSU_URL"
+printf '%s  %s\\n' "$KSU_SHA256" "$KSU_MODULE" | sha256sum --check --status || {
+  echo "ERROR: official KernelSU v3.4.2 LKM SHA-256 mismatch" >&2
+  exit 1
+}
+cp "$KSU_MODULE" "$PKG/kernelsu/$KSU_ASSET"
+cat > "$PKG/kernelsu/README.txt" <<'EOF'
+KernelSU-Next v3.4.2 (LKM / GKI 2.0)
+Target asset: aarch64_android12-5.10_kernelsu.ko
+This file is bundled for separate/manual KernelSU LKM installation.
+The AnyKernel3 installer does NOT install or load this module.
+Kernel module compatibility must be confirmed against the exact target kernel
+release and exported KMI before attempting to load it.
+Official release: https://github.com/KernelSU-Next/KernelSU-Next/releases/tag/v3.4.2
+EOF
+
 cd "$PKG"
 zip -qr9 "$GITHUB_WORKSPACE/release/cupid-droidspaces-android12-5.10-AnyKernel3.zip" . -x '.git/*' 'README.md' '*placeholder*'
+unzip -t "$GITHUB_WORKSPACE/release/cupid-droidspaces-android12-5.10-AnyKernel3.zip"
+unzip -l "$GITHUB_WORKSPACE/release/cupid-droidspaces-android12-5.10-AnyKernel3.zip" | grep -q 'anykernel.sh' || { echo "ERROR: AnyKernel3 installer missing from ZIP"; exit 1; }
+unzip -l "$GITHUB_WORKSPACE/release/cupid-droidspaces-android12-5.10-AnyKernel3.zip" | grep -q 'tools/ak3-core.sh' || { echo "ERROR: AnyKernel3 core missing from ZIP"; exit 1; }
+unzip -l "$GITHUB_WORKSPACE/release/cupid-droidspaces-android12-5.10-AnyKernel3.zip" | grep -q "kernelsu/$KSU_ASSET" || { echo "ERROR: KernelSU LKM missing from ZIP"; exit 1; }
+(
+  cd "$GITHUB_WORKSPACE/release"
+  sha256sum "cupid-droidspaces-android12-5.10-AnyKernel3.zip" "$(basename "$KSU_MODULE")" > SHA256SUMS.txt
+)
+echo "Packaged kernel Image: $IMAGE"
+echo "Bundled KernelSU LKM: $KSU_VERSION ($KSU_ASSET)"
+ls -lh "$GITHUB_WORKSPACE/release/"
 unzip -t "$GITHUB_WORKSPACE/release/cupid-droidspaces-android12-5.10-AnyKernel3.zip"
 unzip -l "$GITHUB_WORKSPACE/release/cupid-droidspaces-android12-5.10-AnyKernel3.zip" | grep -q 'anykernel.sh' || { echo "ERROR: AnyKernel3 installer missing from ZIP"; exit 1; }
 unzip -l "$GITHUB_WORKSPACE/release/cupid-droidspaces-android12-5.10-AnyKernel3.zip" | grep -q 'tools/ak3-core.sh' || { echo "ERROR: AnyKernel3 core missing from ZIP"; exit 1; }
