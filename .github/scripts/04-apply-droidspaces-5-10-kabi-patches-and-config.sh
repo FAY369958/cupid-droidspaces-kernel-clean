@@ -43,6 +43,30 @@ apply_cupid_subpage_dma_hook() {
 apply_cupid_subpage_dma_hook "$KERNEL_DIR"
 apply_cupid_subpage_dma_hook "$MSM_KERNEL_DIR"
 
+# The msm-kernel tree's Android setlocalversion appends a Git SCM suffix.
+# The hook patch makes this pinned source tree dirty; the extra "-dirty"
+# pushes its release string past UTS_LEN=64. Record the exact, already
+# ABI-verified local patch as a local commit so the SCM suffix is only
+# "-g<short-hash>" and stays within the kernel's 64-character limit.
+git -C "$MSM_KERNEL_DIR" -c user.name="Cupid Kernel Build" \
+  -c user.email="cupid-kernel-build@localhost" add -- \
+  drivers/android/vendor_hooks.c \
+  include/trace/hooks/mm.h \
+  kernel/dma/contiguous.c \
+  android/abi_gki_aarch64_qcom \
+  android/abi_gki_aarch64.xml
+git -C "$MSM_KERNEL_DIR" -c user.name="Cupid Kernel Build" \
+  -c user.email="cupid-kernel-build@localhost" commit -m \
+  "cupid: restore Android subpage DMA vendor hook"
+if [ -n "$(git -C "$MSM_KERNEL_DIR" status --porcelain)" ]; then
+  echo "ERROR: msm-kernel source tree is still dirty after recording the Cupid hook patch." >&2
+  git -C "$MSM_KERNEL_DIR" status --short >&2
+  exit 1
+fi
+echo "CUPID_MSM_KERNEL_SCM_CLEAN=PASS"
+MSM_LOCALVERSION_SUFFIX="$(git -C "$MSM_KERNEL_DIR" describe --always --dirty)"
+echo "CUPID_MSM_KERNEL_SCM_SUFFIX=$MSM_LOCALVERSION_SUFFIX"
+
 # Fail early with a precise message instead of reaching the late build hook.
 if ! cmp -s "$MSM_KERNEL_DIR/android/abi_gki_aarch64.xml" "$KERNEL_DIR/android/abi_gki_aarch64.xml"; then
   echo "ERROR: common and msm-kernel ABI XML files still differ after applying the identical Cupid hook patch." >&2
