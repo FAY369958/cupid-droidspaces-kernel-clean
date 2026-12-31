@@ -2,7 +2,7 @@
 mkdir -p "$GITHUB_WORKSPACE/src"
 cd "$GITHUB_WORKSPACE/src"
 repo init -u https://github.com/xiaomi-sm8450-kernel/manifest.git -b 7d9349bab4a9ab8b6a4e1eb226a60a46968c6cb7
-repo sync -c --no-clone-bundle --no-tags -j2
+repo sync -c --no-clone-bundle --no-tags -j4
 test "$(git -C kernel_platform/common rev-parse HEAD)" = "061410a787bbe35cea1e70c63daf597323f8cd2c"
 git -C kernel_platform/msm-kernel checkout 21035f5aafbbfd2f59b596e008d78b3f3c767709
 test "$(git -C kernel_platform/msm-kernel rev-parse HEAD)" = "21035f5aafbbfd2f59b596e008d78b3f3c767709"

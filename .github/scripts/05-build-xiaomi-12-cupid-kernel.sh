@@ -1,5 +1,37 @@
 #!/usr/bin/env bash
 set -euo pipefail
+
+# Use ccache for the pinned Clang toolchain. The wrapper is created only in
+# the ephemeral Actions workspace; no compiler binary or source is committed.
+CLANG_BIN="$GITHUB_WORKSPACE/src/kernel_platform/prebuilts-master/clang/host/linux-x86/clang-r416183b/bin"
+export CCACHE_DIR="${CCACHE_DIR:-$HOME/.cache/ccache}"
+export CCACHE_COMPILERCHECK=content
+export CCACHE_MAXSIZE=5G
+mkdir -p "$CCACHE_DIR"
+
+if command -v ccache >/dev/null 2>&1 && [ -x "$CLANG_BIN/clang" ]; then
+  if [ ! -e "$CLANG_BIN/clang.ccache-real" ]; then
+    mv "$CLANG_BIN/clang" "$CLANG_BIN/clang.ccache-real"
+  fi
+  cat > "$CLANG_BIN/clang" <<EOF
+#!/usr/bin/env bash
+exec ccache "$CLANG_BIN/clang.ccache-real" "\$@"
+EOF
+  chmod 0755 "$CLANG_BIN/clang"
+  ccache -M "$CCACHE_MAXSIZE"
+  ccache -z
+  echo "CCACHE=ENABLED"
+else
+  echo "CCACHE=UNAVAILABLE; using the pinned Clang compiler directly"
+fi
+
+# The hosted Ubuntu runner provides 4 vCPUs. Propagate parallelism to every
+# recursive make invocation in the Android kernel build scripts.
+BUILD_JOBS="$(nproc)"
+[ "$BUILD_JOBS" -ge 1 ] || BUILD_JOBS=1
+export MAKEFLAGS="-j$BUILD_JOBS"
+echo "BUILD_PARALLEL_JOBS=$BUILD_JOBS"
+
 bash ./build.sh cupid 2>&1 | tee "$GITHUB_WORKSPACE/build-cupid.log"
 
 OUT="$GITHUB_WORKSPACE/src/out/msm-kernel-cupid/gki_kernel/common"
@@ -21,3 +53,7 @@ test -s "$DEVICE_IMAGE" || { echo "ERROR: Cupid device Image missing"; exit 1; }
 cmp -s "$COMMON_IMAGE" "$DEVICE_IMAGE" || { echo "ERROR: Cupid Image differs from verified GKI Image"; exit 1; }
 echo "FINAL_CONFIG_ABI_AND_IMAGE_CHECK=PASS"
 sha256sum "$COMMON_IMAGE" "$DEVICE_IMAGE"
+if command -v ccache >/dev/null 2>&1; then
+  echo "===== CCACHE STATISTICS ====="
+  ccache -s || true
+fi

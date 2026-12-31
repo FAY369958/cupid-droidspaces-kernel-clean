@@ -23,6 +23,13 @@ jobs:
 
       - name: Install host dependencies
         run: bash -e -o pipefail "$GITHUB_WORKSPACE/.github/scripts/01-install-host-dependencies.sh"
+      - name: Restore ccache compiler cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: cupid-ccache-${{ runner.os }}-${{ hashFiles('.github/scripts/03-sync-xiaomi-sm8450-kernel-source.sh', '.github/scripts/04-apply-droidspaces-5-10-kabi-patches-and-config.sh') }}
+          restore-keys: |
+            cupid-ccache-${{ runner.os }}-
       - name: Install repo launcher
         run: bash -e -o pipefail "$GITHUB_WORKSPACE/.github/scripts/02-install-repo-launcher.sh"
       - name: Sync Xiaomi SM8450 kernel source
