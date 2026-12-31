@@ -9,13 +9,15 @@ export CCACHE_COMPILERCHECK=content
 export CCACHE_MAXSIZE=5G
 mkdir -p "$CCACHE_DIR"
 
-if command -v ccache >/dev/null 2>&1 && [ -x "$CLANG_BIN/clang" ]; then
+CCACHE_BIN="$(command -v ccache || true)"
+
+if [ -n "$CCACHE_BIN" ] && [ -x "$CLANG_BIN/clang" ]; then
   if [ ! -e "$CLANG_BIN/clang.ccache-real" ]; then
     mv "$CLANG_BIN/clang" "$CLANG_BIN/clang.ccache-real"
   fi
   cat > "$CLANG_BIN/clang" <<EOF
 #!/usr/bin/env bash
-exec ccache "$CLANG_BIN/clang.ccache-real" "\$@"
+exec "$CCACHE_BIN" "$CLANG_BIN/clang.ccache-real" "\$@"
 EOF
   chmod 0755 "$CLANG_BIN/clang"
   ccache -M "$CCACHE_MAXSIZE"
