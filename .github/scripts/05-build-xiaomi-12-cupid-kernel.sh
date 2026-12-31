@@ -41,6 +41,7 @@ echo "EXPECTED_KERNELRELEASE=$EXPECTED_KERNELRELEASE"
 
 bash ./build.sh cupid 2>&1 | tee "$GITHUB_WORKSPACE/build-cupid.log"
 
+OUT="$GITHUB_WORKSPACE/src/out/msm-kernel-cupid/gki_kernel/common"
 COMMON_KERNEL="$GITHUB_WORKSPACE/src/kernel_platform/common"
 ACTUAL_KERNELRELEASE="$(make -s -C "$COMMON_KERNEL" O="$OUT" kernelrelease LOCALVERSION="$LOCALVERSION")"
 echo "ACTUAL_KERNELRELEASE=$ACTUAL_KERNELRELEASE"
@@ -51,7 +52,6 @@ fi
 echo "KERNELRELEASE_EXACT_MATCH=PASS"
 ccache --show-stats || true
 
-OUT="$GITHUB_WORKSPACE/src/out/msm-kernel-cupid/gki_kernel/common"
 COMMON_IMAGE="$OUT/arch/arm64/boot/Image"
 DEVICE_IMAGE="$GITHUB_WORKSPACE/src/device/qcom/cupid-kernel/Image"
 test -s "$OUT/.config" || { echo "ERROR: final GKI .config missing"; exit 1; }
