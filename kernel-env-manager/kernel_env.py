@@ -95,6 +95,15 @@ def verify_files(package, manifest):
     if manifest.get("device", {}).get("codename") != "cupid":
         raise ValueError("Package device is not Xiaomi 12 cupid")
 
+    source = manifest.get("source", {})
+    for key in ("common_commit", "msm_kernel_commit", "build_commit"):
+        if not source.get(key):
+            raise ValueError("Manifest is missing pinned source revision: " + key)
+
+    counts = manifest.get("header_counts", {})
+    if counts.get("source_headers", 0) <= 0 or counts.get("generated_files", 0) <= 0:
+        raise ValueError("Manifest reports missing source or generated headers")
+
     entries = manifest.get("files")
     if not isinstance(entries, dict) or not entries:
         raise ValueError("Manifest has no file integrity records")
@@ -121,10 +130,16 @@ def verify_files(package, manifest):
         elif not (package / rel).is_file() or (package / rel).stat().st_size == 0:
             failures.append(rel + ": missing or empty")
 
-    source_headers = package / "files/source/include"
+    source_header_roots = (
+        package / "files/source/include",
+        package / "files/source/arch/arm64/include",
+    )
     generated_headers = package / "files/generated"
-    if not source_headers.is_dir() or not any(p.is_file() for p in source_headers.rglob("*")):
-        failures.append("source headers: directory missing or empty")
+    if not any(
+        root.is_dir() and any(p.is_file() for p in root.rglob("*"))
+        for root in source_header_roots
+    ):
+        failures.append("source headers: directories missing or empty")
     if not generated_headers.is_dir() or not any(p.is_file() for p in generated_headers.rglob("*")):
         failures.append("generated headers: directory missing or empty")
 
