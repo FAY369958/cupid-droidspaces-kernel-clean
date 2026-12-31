@@ -1,31 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Use ccache for the pinned Clang toolchain. The wrapper is created only in
-# the ephemeral Actions workspace; no compiler binary or source is committed.
-CLANG_BIN="$GITHUB_WORKSPACE/src/kernel_platform/prebuilts-master/clang/host/linux-x86/clang-r416183b/bin"
+# Keep the pinned Android Clang launcher untouched.
+# Its launcher validates the compiler executable name, so do not rename it
+# or insert a ccache wrapper around it.
 export CCACHE_DIR="${CCACHE_DIR:-$HOME/.cache/ccache}"
 export CCACHE_COMPILERCHECK=content
 export CCACHE_MAXSIZE=5G
 mkdir -p "$CCACHE_DIR"
-
-CCACHE_BIN="$(command -v ccache || true)"
-
-if [ -n "$CCACHE_BIN" ] && [ -x "$CLANG_BIN/clang" ]; then
-  if [ ! -e "$CLANG_BIN/clang.ccache-real" ]; then
-    mv "$CLANG_BIN/clang" "$CLANG_BIN/clang.ccache-real"
-  fi
-  cat > "$CLANG_BIN/clang" <<EOF
-#!/usr/bin/env bash
-exec "$CCACHE_BIN" "$CLANG_BIN/clang.ccache-real" "\$@"
-EOF
-  chmod 0755 "$CLANG_BIN/clang"
-  ccache -M "$CCACHE_MAXSIZE"
-  ccache -z
-  echo "CCACHE=ENABLED"
-else
-  echo "CCACHE=UNAVAILABLE; using the pinned Clang compiler directly"
-fi
 
 # The hosted Ubuntu runner provides 4 vCPUs. Propagate parallelism to every
 # recursive make invocation in the Android kernel build scripts.
