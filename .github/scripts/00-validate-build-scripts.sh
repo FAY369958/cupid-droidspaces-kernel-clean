@@ -11,44 +11,36 @@ for script in "${scripts[@]}"; do
   echo "SHELL_SYNTAX=PASS ${script#"$ROOT"/}"
 done
 
-python3 - "$ROOT/.github/scripts/06-package-anykernel3-flashable-kernel-zip.sh" <<'PY'
+python3 - "$ROOT" <<'PY'
 import ast
 import pathlib
 import re
 import sys
 
-path = pathlib.Path(sys.argv[1])
+root = pathlib.Path(sys.argv[1])
+manager = root / "kernel-env-manager/kernel_env.py"
+ast.parse(manager.read_text(), filename=str(manager))
+print("KERNEL_ENV_MANAGER_SYNTAX=PASS")
+
+path = root / ".github/scripts/06-package-anykernel3-flashable-kernel-zip.sh"
 source = path.read_text()
-blocks = re.findall(
-    r"(?m)^python3\b[^\n]*<<'PY'\s*\n(.*?)^PY\s*$",
-    source,
-    re.S,
-)
+blocks = re.findall(r"(?m)^python3\b[^\n]*<<'PY'\s*\n(.*?)^PY\s*$", source, re.S)
 if len(blocks) != 3:
     raise SystemExit(f"ERROR: expected 3 embedded Python blocks, found {len(blocks)}")
-
-parsed = []
-for index, block in enumerate(blocks, 1):
-    try:
-        parsed.append(ast.parse(block, filename=f"{path}:python-block-{index}"))
-    except SyntaxError as exc:
-        raise SystemExit(f"ERROR: embedded Python block {index}: {exc}")
-
-# The second block builds the custom flash_boot() replacement. Ensure its
-# final shell command retains the closing quote after Python string decoding.
-assignments = [
-    node for node in ast.walk(parsed[1])
-    if isinstance(node, ast.Assign)
-    and any(isinstance(target, ast.Name) and target.id == "new_write" for target in node.targets)
-]
+parsed = [ast.parse(block, filename=f"{path}:python-block-{i}")
+          for i, block in enumerate(blocks, 1)]
+assignments = [node for node in ast.walk(parsed[1])
+               if isinstance(node, ast.Assign)
+               and any(isinstance(t, ast.Name) and t.id == "new_write" for t in node.targets)]
 if len(assignments) != 1:
     raise SystemExit("ERROR: expected exactly one new_write assignment")
 new_write = ast.literal_eval(assignments[0].value)
 if not new_write.splitlines()[-1].endswith('could not be restored."'):
     raise SystemExit("ERROR: generated flash_boot shell command has a missing closing quote")
-
 print("EMBEDDED_PYTHON_SYNTAX=PASS")
 print("GENERATED_FLASH_BOOT_QUOTE=PASS")
 PY
 
+python3 "$ROOT/kernel-env-manager/kernel_env.py" --help >/dev/null
+echo "KERNEL_ENV_MANAGER_SMOKE=PASS"
 echo "BUILD_SCRIPT_PREFLIGHT=PASS"
