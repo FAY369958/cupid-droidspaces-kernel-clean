@@ -74,7 +74,7 @@ function apply_cupid_droidspaces_config() {
     --enable PID_NS \
     --enable DEVTMPFS \
     --enable NETFILTER_XT_MATCH_ADDRTYPE \
-    --enable KASAN_HW_TAGS
+    --enable KASAN_HW_TAGS \
     --disable LOCALVERSION_AUTO \
     --set-str LOCALVERSION ""
   (
