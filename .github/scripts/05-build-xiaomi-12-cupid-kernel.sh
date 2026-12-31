@@ -21,6 +21,10 @@ export LOCALVERSION="-gb8e472053352-ab8059253"
 # build.sh runs the GKI build in a clean environment; GKI_ variables are
 # forwarded by the pinned Android build driver with the prefix removed.
 export GKI_LOCALVERSION="$LOCALVERSION"
+export GKI_BRANCH="android12-5.10"
+export GKI_KMI_GENERATION="9"
+echo "GKI_BRANCH=$GKI_BRANCH"
+echo "GKI_KMI_GENERATION=$GKI_KMI_GENERATION"
 echo "EXPECTED_KERNELRELEASE=$EXPECTED_KERNELRELEASE"
 
 bash ./build.sh cupid 2>&1 | tee "$GITHUB_WORKSPACE/build-cupid.log"
