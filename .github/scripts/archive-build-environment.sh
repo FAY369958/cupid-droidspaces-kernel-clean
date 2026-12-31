@@ -66,10 +66,24 @@ def git_head(path):
 
 release_file = dest / "files/kernel.release"
 built = release_file.read_text().strip() if release_file.is_file() else None
-required = ["files/.config", "files/Module.symvers",
-            "files/abi_symbollist.raw", "files/kernel.release",
-            "files/source/include"]
-missing = [x for x in required if x not in files and not (dest / x).is_dir()]
+required_files = ["files/.config", "files/Module.symvers",
+                  "files/abi_symbollist.raw", "files/kernel.release"]
+missing = [
+    x for x in required_files
+    if not (dest / x).is_file() or (dest / x).stat().st_size == 0
+]
+source_header_count = sum(
+    1 for base in (dest / "files/source/include",
+                   dest / "files/source/arch/arm64/include")
+    if base.is_dir() for p in base.rglob("*") if p.is_file()
+)
+generated_header_count = sum(
+    1 for p in (dest / "files/generated").rglob("*") if p.is_file()
+)
+if source_header_count == 0:
+    missing.append("source headers (empty or missing)")
+if generated_header_count == 0:
+    missing.append("generated headers (empty or missing)")
 ready = job_status == "success" and built == expected and not missing
 status = "READY" if ready else ("FAILED" if job_status not in ("success", "unknown") else "INCOMPLETE")
 manifest = {
@@ -88,6 +102,10 @@ manifest = {
   "build": {"status_at_collection": job_status, "run_id": os.environ.get("GITHUB_RUN_ID"),
             "run_attempt": os.environ.get("GITHUB_RUN_ATTEMPT")},
   "missing_required": missing,
+  "header_counts": {
+    "source_headers": source_header_count,
+    "generated_files": generated_header_count
+  },
   "files": files
 }
 (dest / "manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
