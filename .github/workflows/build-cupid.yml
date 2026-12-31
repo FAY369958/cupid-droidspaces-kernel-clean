@@ -55,6 +55,8 @@ jobs:
         run: bash -e -o pipefail "$GITHUB_WORKSPACE/.github/scripts/06-package-anykernel3-flashable-kernel-zip.sh"
       - name: Collect build outputs
         if: always()
+        env:
+          BUILD_JOB_STATUS: ${{ job.status }}
         run: bash -e -o pipefail "$GITHUB_WORKSPACE/.github/scripts/07-collect-build-outputs.sh"
       - name: Upload kernel image and flashable ZIP
         if: always()
