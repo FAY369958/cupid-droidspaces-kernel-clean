@@ -32,7 +32,23 @@ BUILD_JOBS="$(nproc)"
 export MAKEFLAGS="-j$BUILD_JOBS"
 echo "BUILD_PARALLEL_JOBS=$BUILD_JOBS"
 
+EXPECTED_KERNELRELEASE="5.10.43-android12-9-gb8e472053352-ab8059253"
+export LOCALVERSION="-android12-9-gb8e472053352-ab8059253"
+# build.sh runs the GKI build in a clean environment; GKI_ variables are
+# forwarded by the pinned Android build driver with the prefix removed.
+export GKI_LOCALVERSION="$LOCALVERSION"
+echo "EXPECTED_KERNELRELEASE=$EXPECTED_KERNELRELEASE"
+
 bash ./build.sh cupid 2>&1 | tee "$GITHUB_WORKSPACE/build-cupid.log"
+
+COMMON_KERNEL="$GITHUB_WORKSPACE/src/kernel_platform/common"
+ACTUAL_KERNELRELEASE="$(make -s -C "$COMMON_KERNEL" O="$OUT" kernelrelease LOCALVERSION="$LOCALVERSION")"
+echo "ACTUAL_KERNELRELEASE=$ACTUAL_KERNELRELEASE"
+if [ "$ACTUAL_KERNELRELEASE" != "$EXPECTED_KERNELRELEASE" ]; then
+  echo "ERROR: kernelrelease mismatch; refusing to package a kernel with the wrong release string." >&2
+  exit 1
+fi
+echo "KERNELRELEASE_EXACT_MATCH=PASS"
 ccache --show-stats || true
 
 OUT="$GITHUB_WORKSPACE/src/out/msm-kernel-cupid/gki_kernel/common"

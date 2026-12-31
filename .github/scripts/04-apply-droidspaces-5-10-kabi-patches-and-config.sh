@@ -75,6 +75,8 @@ function apply_cupid_droidspaces_config() {
     --enable DEVTMPFS \
     --enable NETFILTER_XT_MATCH_ADDRTYPE \
     --enable KASAN_HW_TAGS
+    --disable LOCALVERSION_AUTO \
+    --set-str LOCALVERSION ""
   (
     cd "${ROOT_DIR}/${KERNEL_DIR}"
     make "${TOOL_ARGS[@]}" O="${OUT_DIR}" "${MAKE_ARGS[@]}" olddefconfig
@@ -85,6 +87,14 @@ function apply_cupid_droidspaces_config() {
       return 1
     }
   done
+  grep -qx '# CONFIG_LOCALVERSION_AUTO is not set' "${OUT_DIR}/.config" || {
+    echo "ERROR: CONFIG_LOCALVERSION_AUTO must be disabled for the pinned Cupid release string" >&2
+    return 1
+  }
+  grep -qx 'CONFIG_LOCALVERSION=""' "${OUT_DIR}/.config" || {
+    echo "ERROR: CONFIG_LOCALVERSION must be empty for the pinned Cupid release string" >&2
+    return 1
+  }
   echo "DROIDSPACES_POST_DEFCONFIG_CONFIG=PASS"
 }
 append_cmd POST_DEFCONFIG_CMDS 'apply_cupid_droidspaces_config'
