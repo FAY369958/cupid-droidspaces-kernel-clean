@@ -33,6 +33,7 @@ export MAKEFLAGS="-j$BUILD_JOBS"
 echo "BUILD_PARALLEL_JOBS=$BUILD_JOBS"
 
 bash ./build.sh cupid 2>&1 | tee "$GITHUB_WORKSPACE/build-cupid.log"
+ccache --show-stats || true
 
 OUT="$GITHUB_WORKSPACE/src/out/msm-kernel-cupid/gki_kernel/common"
 COMMON_IMAGE="$OUT/arch/arm64/boot/Image"

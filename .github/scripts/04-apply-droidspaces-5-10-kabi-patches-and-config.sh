@@ -52,6 +52,32 @@ fi
 echo "CUPID_SUBPAGE_DMA_HOOK_BOTH_TREES=PASS"
 echo "CUPID_GKI_ABI_XML_SYNC=PASS"
 
+# Enable ccache for target Clang invocations in the pinned Android kernel build driver.
+# The same build.sh is used by both the GKI and cupid device-kernel build stages.
+BUILD_SYSTEM_SCRIPT="$GITHUB_WORKSPACE/src/kernel_platform/build/build.sh"
+test -s "$BUILD_SYSTEM_SCRIPT" || {
+  echo "ERROR: pinned Android kernel build driver not found: $BUILD_SYSTEM_SCRIPT" >&2
+  exit 1
+}
+command -v ccache >/dev/null 2>&1 || {
+  echo "ERROR: ccache is not installed" >&2
+  exit 1
+}
+python3 - "$BUILD_SYSTEM_SCRIPT" <<'PY'
+import pathlib, sys
+path = pathlib.Path(sys.argv[1])
+source = path.read_text()
+old = 'if [[ -n "${LLVM}" ]]; then\n  TOOL_ARGS+=("LLVM=1")'
+new = 'if [[ -n "${LLVM}" ]]; then\n  TOOL_ARGS+=("LLVM=1" "CC=ccache clang")'
+if source.count(old) != 1:
+    raise SystemExit("ERROR: unexpected LLVM tool-argument block; refusing unsafe ccache patch")
+path.write_text(source.replace(old, new, 1))
+check = path.read_text()
+if check.count(new) != 1:
+    raise SystemExit("ERROR: ccache compiler wrapper was not applied exactly once")
+print("PINNED_KERNEL_BUILD_CLANG_CCACHE=PASS")
+PY
+
 
 # Keep upstream gki_defconfig byte-for-byte intact: Xiaomi's
 # check_defconfig compares savedefconfig against this source file.
